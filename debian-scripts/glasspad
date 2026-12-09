@@ -1,0 +1,40 @@
+#!/bin/sh
+# Launcher wrapper for Brute389/GlassPad-Linux on Debian 13 ARM64 + Phosh (phoc Wayland)
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -S /run/mustang-gui/wayland-0 ]; then
+    export WAYLAND_DISPLAY=wayland-0
+fi
+if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+    if [ "$(id -u)" = "0" ] && [ -d /run/mustang-gui ]; then
+        export XDG_RUNTIME_DIR=/run/mustang-gui
+    elif [ -d "/run/user/$(id -u)" ]; then
+        export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+    fi
+fi
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    _phosh_pid=$(pidof phosh 2>/dev/null | awk '{print $1}' || true)
+    if [ -n "$_phosh_pid" ] && [ -r "/proc/${_phosh_pid}/environ" ]; then
+        _pbus=$(tr '\0' '\n' < "/proc/${_phosh_pid}/environ" 2>/dev/null | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' | head -n 1 || true)
+        [ -n "$_pbus" ] && export DBUS_SESSION_BUS_ADDRESS="$_pbus"
+    fi
+fi
+
+export GDK_BACKEND=wayland
+export MESA_LOADER_DRIVER_OVERRIDE="${MESA_LOADER_DRIVER_OVERRIDE:-zink}"
+export GALLIUM_DRIVER="${GALLIUM_DRIVER:-zink}"
+export PVR_ICD_SYNC_SUBMIT="${PVR_ICD_SYNC_SUBMIT:-0}"
+export PYTHONPATH="/opt/GlassPad-Linux${PYTHONPATH:+:${PYTHONPATH}}"
+
+# Toggle helper for desktop icon clicks: tap once to show GlassPad, tap again to quit it
+if [ "${1:-}" = "--toggle" ]; then
+    shift
+    _pids=$(pgrep -f "python3 -m glasspad" 2>/dev/null || true)
+    if [ -n "$_pids" ]; then
+        kill $_pids 2>/dev/null || true
+        exit 0
+    fi
+fi
+
+cd /opt/GlassPad-Linux || exit 1
+exec /usr/bin/python3 -m glasspad "$@"

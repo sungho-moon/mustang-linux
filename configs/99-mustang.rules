@@ -1,0 +1,30 @@
+# Pixel 10 Pro XL (mustang) custom rules — harmonized with mustang-powerkeyd-chroot.py v9
+# Wayland compositor & shell
+{ "name": "phoc", "nice": -12, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "phosh", "nice": -6, "ioclass": "best-effort", "ionice": 1 }
+{ "name": "phosh-osk-stub", "nice": -6, "ioclass": "best-effort", "ionice": 1 }
+
+# Low-latency AOC audio & PipeWire (0-XRUN protection)
+{ "name": "mustang-aoc-audiod", "nice": -11, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "mustang-aoc-micd", "nice": -11, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "pipewire", "nice": -11, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "pipewire-pulse", "nice": -11, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "wireplumber", "nice": -9, "ioclass": "best-effort", "ionice": 1 }
+
+# Interactive hardware bridges (power key, touch-boost, haptics, OLED blanker)
+{ "name": "mustang-powerkeyd-chroot.py", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "mustang-haptics-bridge.py", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "mustang-oled-blankd.py", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+
+# Common foreground GUI apps
+{ "name": "gnome-control-center", "nice": -5, "ioclass": "best-effort", "ionice": 1 }
+{ "name": "nautilus", "nice": -5, "ioclass": "best-effort", "ionice": 1 }
+{ "name": "FlClash", "nice": -5, "ioclass": "best-effort", "ionice": 1 }
+{ "name": "wechat", "nice": -5, "ioclass": "best-effort", "ionice": 1 }
+{ "name": "WeChatAppEx", "nice": -3, "ioclass": "best-effort", "ionice": 2 }
+{ "name": "spark-store", "nice": -5, "ioclass": "best-effort", "ionice": 1 }
+{ "name": "douyin", "nice": -5, "ioclass": "best-effort", "ionice": 1 }
+
+# Background proxy / indexing / package tasks (prevent UI frame drops)
+{ "name": "FlClashCore", "nice": 5, "ioclass": "best-effort", "ionice": 6 }
+{ "name": "fuse-overlayfs", "nice": 2, "ioclass": "best-effort", "ionice": 3 }

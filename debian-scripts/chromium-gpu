@@ -1,0 +1,21 @@
+#!/bin/sh
+export MESA_LOADER_DRIVER_OVERRIDE=zink
+export GALLIUM_DRIVER=zink
+export PVR_ICD_SYNC_SUBMIT=0
+export LD_PRELOAD=/usr/local/lib/libforce_out0.so
+UID_NUM=$(id -u)
+export MESA_SHADER_CACHE_DIR=/root/.cache/mesa_shader_cache_db
+mkdir -p "$MESA_SHADER_CACHE_DIR" "/tmp/chromium-cache-${UID_NUM}"
+exec /usr/bin/taskset -c 2-7 /usr/bin/chromium \
+    --no-sandbox \
+    --ozone-platform=wayland \
+    --disable-vulkan \
+    --use-gl=angle \
+    --use-angle=gles-egl \
+    --ignore-gpu-blocklist \
+    --enable-gpu-rasterization \
+    --disable-features=VaapiVideoDecoder,UseChromeOSDirectVideoDecoder \
+    --password-store=basic \
+    --disk-cache-dir="/tmp/chromium-cache-${UID_NUM}" \
+    --disk-cache-size=268435456 \
+    "$@"

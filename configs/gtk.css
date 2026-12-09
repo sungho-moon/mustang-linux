@@ -1,0 +1,19 @@
+phosh-top-panel {
+  background-color: rgba(10, 12, 20, 0.72);
+  color: #f1f5f9;
+}
+phosh-home {
+  background-color: rgba(10, 12, 20, 0.55);
+}
+phosh-app-grid-button {
+  border-radius: 16px;
+}
+phosh-quick-setting {
+  border-radius: 16px;
+}
+phosh-connectivity-info {
+  opacity: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}

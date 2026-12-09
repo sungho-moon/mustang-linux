@@ -1,0 +1,13 @@
+# Build outputs & release tarballs (upload release-artifacts/* to GitHub Releases)
+icd/out/
+release-artifacts/
+*.o
+*.so
+*.so.*
+*.tar.gz
+*.ext4
+*.img
+__pycache__/
+*.pyc
+*.bak*
+.DS_Store

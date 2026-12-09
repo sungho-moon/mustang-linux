@@ -1,0 +1,411 @@
+#!/bin/sh
+# Phosh Wayland + Audio + Scoped Xwayland bridge for Valve's native ARM64 Steam client
+# (installed under user 'mustang' via steam-arm-setup).
+set -u
+
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+GUI_RUN="/run/mustang-gui"
+U_NAME="mustang"
+U_ID=1000
+U_HOME="/home/mustang"
+U_RUN="/run/user/${U_ID}"
+DISP_FILE="${U_RUN}/steam-arm.display"
+XW_PID_FILE="${GUI_RUN}/steam-arm-xwayland.pid"
+OSK_PID_FILE="${GUI_RUN}/steam-arm-osk-toggle.pid"
+X11_BUS="${GUI_RUN}/steam-x11.bus"
+X11_BUS_ADDR="unix:path=${X11_BUS}"
+XW_LOG="/tmp/steam-arm-xwayland.log"
+OB_LOG="/tmp/steam-arm-openbox.log"
+OBD_LOG="/tmp/steam-arm-onboard.log"
+OSK_LOG="/tmp/steam-arm-osk-toggle.log"
+XW_PID=""
+OB_PID=""
+SDB_PID=""
+OBD_PID=""
+OSK_BTN_PID=""
+
+start_onboard_and_toggle() {
+    [ -n "${XW_PID:-}" ] || return 0
+    USE_DISP="${DISP:-${OLD_DISP:-:9}}"
+    if [ -x /usr/bin/onboard ]; then
+        if [ ! -S "$X11_BUS" ] || ! pgrep -f "dbus-daemon.*steam-x11\.bus" >/dev/null 2>&1; then
+            pkill -f "dbus-daemon.*steam-x11\.bus" >/dev/null 2>&1 || true
+            rm -f "$X11_BUS"
+            env -i PATH="$PATH" HOME=/root XDG_RUNTIME_DIR="$GUI_RUN" \
+                GDK_BACKEND=x11 DISPLAY="$USE_DISP" LIBGL_ALWAYS_SOFTWARE=1 \
+                setsid /usr/bin/dbus-daemon --session --address="$X11_BUS_ADDR" --nofork --nopidfile \
+                </dev/null >/tmp/steam-x11-dbus.log 2>&1 &
+            SDB_PID=$!
+            b=0
+            while [ "$b" -lt 20 ] && [ ! -S "$X11_BUS" ]; do
+                sleep 0.1
+                b=$((b + 1))
+            done
+            if [ -r "$OSK_PID_FILE" ]; then
+                _old_op=$(tr -dc '0-9' < "$OSK_PID_FILE" 2>/dev/null || true)
+                [ -n "$_old_op" ] && kill "$_old_op" 2>/dev/null || true
+                rm -f "$OSK_PID_FILE"
+            fi
+        fi
+        if ! pgrep -f "/usr/bin/onboard" >/dev/null 2>&1; then
+            env -i PATH="$PATH" HOME=/root XDG_RUNTIME_DIR="$GUI_RUN" \
+                DBUS_SESSION_BUS_ADDRESS="$X11_BUS_ADDR" \
+                /bin/sh -c '
+                    gsettings set org.onboard layout "/usr/share/onboard/layouts/Phone.onboard"
+                    gsettings set org.onboard theme "/usr/share/onboard/themes/Nightshade.theme"
+                    gsettings set org.onboard start-minimized true
+                    gsettings set org.onboard show-status-icon false
+                    gsettings set org.onboard.icon-palette in-use false
+                    gsettings set org.onboard.auto-show enabled false
+                    gsettings set org.onboard.window docking-enabled true
+                    gsettings set org.onboard.window docking-edge "bottom"
+                    gsettings set org.onboard.window docking-shrink-workarea true
+                    gsettings set org.onboard.window force-to-top true
+                    gsettings set org.onboard.window window-decoration false
+                    gsettings set org.onboard.window.landscape dock-height 380
+                    gsettings set org.onboard.window.portrait dock-height 480
+                    gsettings set org.onboard.keyboard key-synth "XTest"
+                    gsettings set org.onboard.keyboard input-event-source "GTK"
+                    gsettings set org.onboard.keyboard default-key-action "single-stroke"
+                    gsettings set org.onboard.keyboard long-press-delay 5.0
+                    gsettings set org.onboard.keyboard touch-input "multi"
+                ' >/dev/null 2>&1 || true
+            env -i PATH="$PATH" HOME=/root XDG_RUNTIME_DIR="$GUI_RUN" \
+                GDK_BACKEND=x11 DISPLAY="$USE_DISP" LIBGL_ALWAYS_SOFTWARE=1 \
+                DBUS_SESSION_BUS_ADDRESS="$X11_BUS_ADDR" \
+                /usr/bin/onboard >"$OBD_LOG" 2>&1 &
+            OBD_PID=$!
+            k=0
+            while [ "$k" -lt 25 ]; do
+                if env -i PATH="$PATH" DBUS_SESSION_BUS_ADDRESS="$X11_BUS_ADDR" \
+                    /usr/bin/dbus-send --session --print-reply --dest=org.freedesktop.DBus \
+                    /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:org.onboard.Onboard \
+                    2>/dev/null | grep -q "boolean true"; then
+                    break
+                fi
+                sleep 0.1
+                k=$((k + 1))
+            done
+        fi
+    fi
+
+    [ -x /usr/local/bin/steam-arm-osk-toggle.py ] || return 0
+    if [ -r "$OSK_PID_FILE" ]; then
+        _op=$(tr -dc '0-9' < "$OSK_PID_FILE" 2>/dev/null || true)
+        [ -n "$_op" ] && kill -0 "$_op" 2>/dev/null && return 0
+    fi
+    PHOSH_PID=$(pidof phosh 2>/dev/null | awk '{print $1}' || true)
+    PHOSH_DBUS=""
+    if [ -n "$PHOSH_PID" ] && [ -r "/proc/${PHOSH_PID}/environ" ]; then
+        PHOSH_DBUS=$(tr '\0' '\n' < "/proc/${PHOSH_PID}/environ" 2>/dev/null | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' | head -n 1 || true)
+    fi
+    [ -n "$PHOSH_DBUS" ] || return 0
+    GLS_PRELOAD=""
+    [ -r /usr/lib/aarch64-linux-gnu/libgtk-layer-shell.so.0 ] && GLS_PRELOAD=/usr/lib/aarch64-linux-gnu/libgtk-layer-shell.so.0
+    ONBOARD_ENV=""
+    [ -x /usr/bin/onboard ] && ONBOARD_ENV="$X11_BUS_ADDR"
+    env -i PATH="$PATH" HOME=/root XDG_RUNTIME_DIR="$GUI_RUN" WAYLAND_DISPLAY=wayland-0 \
+        DISPLAY="$USE_DISP" DBUS_SESSION_BUS_ADDRESS="$PHOSH_DBUS" GDK_BACKEND=wayland \
+        ${ONBOARD_ENV:+ONBOARD_BUS="$ONBOARD_ENV"} \
+        ${GLS_PRELOAD:+LD_PRELOAD="$GLS_PRELOAD"} \
+        /usr/local/bin/steam-arm-osk-toggle.py "$XW_PID" >"$OSK_LOG" 2>&1 &
+    OSK_BTN_PID=$!
+    echo "$OSK_BTN_PID" > "$OSK_PID_FILE"
+}
+
+# Ensure /run/user/1000 + Wayland + PipeWire + PulseAudio + D-Bus + GPU device access exist
+mkdir -p /run/user "${U_RUN}" "${U_RUN}/pulse" "${U_HOME}/.cache/mesa_shader_cache_db"
+chmod 0755 /run/user
+chmod 0666 /dev/dri/renderD128 /dev/dri/card0 /dev/dma_heap/system /dev/dma_heap/system-uncached /dev/uinput 2>/dev/null || true
+chown "${U_ID}:${U_ID}" "${U_RUN}" "${U_RUN}/pulse" "${U_HOME}/.cache" "${U_HOME}/.cache/mesa_shader_cache_db" 2>/dev/null || true
+chmod 0700 "${U_RUN}" "${U_RUN}/pulse"
+
+patch_steamwebhelper() {
+    _swh="${U_HOME}/.local/share/steam-arm/.local/share/Steam/steamrtarm64/steamwebhelper.sh"
+    [ -f "$_swh" ] || return 0
+    [ -f "${_swh}.bak-orig" ] || cp -a "$_swh" "${_swh}.bak-orig" 2>/dev/null || true
+    if grep -q -- '--disable-gpu --disable-gpu-compositing --touch-events=disabled' "$_swh" 2>/dev/null; then
+        return 0
+    fi
+    /usr/bin/python3 - "$_swh" <<'PY' >/dev/null 2>&1 || true
+import sys
+p = sys.argv[1]
+txt = open(p, "r", encoding="utf-8").read()
+old_exec = "exec taskset 0x7c $(pwd)/steamwebhelper \"$@\""
+new_exec = "exec taskset 0x7c $(pwd)/steamwebhelper --disable-gpu --disable-gpu-compositing --touch-events=disabled \"$@\""
+if old_exec in txt:
+    txt = txt.replace(old_exec, new_exec, 1)
+open(p, "w", encoding="utf-8").write(txt)
+PY
+    chown "${U_ID}:${U_ID}" "$_swh" 2>/dev/null || true
+    chmod 0755 "$_swh" 2>/dev/null || true
+}
+
+patch_slr4_chroot() {
+    _slr="${U_HOME}/.local/share/steam-arm/.local/share/Steam/steamapps/common/SteamLinuxRuntime_4-arm64/_v2-entry-point"
+    [ -f "$_slr" ] || return 0
+    [ -f "${_slr}.bak-orig" ] || cp -a "$_slr" "${_slr}.bak-orig" 2>/dev/null || true
+    if grep -q 'mustang-chroot-slr4-bypass-v14' "$_slr" 2>/dev/null; then
+        return 0
+    fi
+    [ -f "${_slr}.bak-orig" ] && cp -a "${_slr}.bak-orig" "$_slr" 2>/dev/null || true
+    /usr/bin/python3 - "$_slr" <<'PY' >/dev/null 2>&1 || true
+import sys
+p = sys.argv[1]
+txt = open(p, "r", encoding="utf-8").read()
+anchor = 'set -- -- "$@"'
+patch = '''# mustang-chroot-slr4-bypass-v14: inside a chroot, Linux kernel rejects CLONE_NEWUSER (EPERM)
+# so pressure-vessel / srt-bwrap cannot create a container. Fall back to running Proton
+# directly on Debian 13 ARM64 host libraries with hardware PowerVR GPU acceleration:
+# - Default (all D3D8-D3D11/12 games): DXVK/vkd3d via BC1-BC7 + async-XShm ICD (tilerMode/DB/GPL off) + FEX tuning
+# - UE Win64-Shipping games: also auto-append -dx11 and -nohangdetector
+# - Unpacked Electron web games: native ARM64 Chromium + PowerVR GPU
+# - Packed Electron/CEF apps: SwiftShader fallback (PROTON_USE_WINED3D=1)
+# - OpenGL / opt-out (PROTON_USE_WINED3D=1): PowerVR Zink OpenGL 4.6
+if ! unshare -U /bin/true >/dev/null 2>&1; then
+    unset LIBGL_ALWAYS_SOFTWARE
+    export PROTON_USE_WINED3D="${PROTON_USE_WINED3D:-0}"
+    export DXVK_CONFIG="${DXVK_CONFIG:-dxvk.tilerMode = False; dxvk.enableDescriptorBuffer = False; dxvk.enableGraphicsPipelineLibrary = False; d3d11.exposeDriverCommandLists = False; d3d11.samplerAnisotropy = 0; d3d11.samplerLodBias = 0.5; dxvk.maxMemoryBudget = 3072}"
+    export FEX_HALFBARRIERTSOENABLED="${FEX_HALFBARRIERTSOENABLED:-1}"
+    export FEX_X87REDUCEDPRECISION="${FEX_X87REDUCEDPRECISION:-1}"
+    export FEX_MULTIBLOCK="${FEX_MULTIBLOCK:-1}"
+    export MESA_LOADER_DRIVER_OVERRIDE="${MESA_LOADER_DRIVER_OVERRIDE:-zink}"
+    export GALLIUM_DRIVER="${GALLIUM_DRIVER:-zink}"
+    export PVR_ICD_SYNC_SUBMIT="${PVR_ICD_SYNC_SUBMIT:-0}"
+    export MESA_SHADER_CACHE_DIR="${MESA_SHADER_CACHE_DIR:-/home/mustang/.cache/mesa_shader_cache_db}"
+    export MESA_SHADER_CACHE_MAX_SIZE="${MESA_SHADER_CACHE_MAX_SIZE:-1G}"
+    _mustang_exe=""
+    for _arg in "$@"; do
+        case "$_arg" in
+            *.exe|*.EXE)
+                if [ -f "$_arg" ]; then
+                    _mustang_exe="$_arg"
+                    break
+                fi
+                ;;
+        esac
+    done
+    if [ -n "$_mustang_exe" ]; then
+        _mustang_dir="${_mustang_exe%/*}"
+        if [ "${STEAM_ARM_FORCE_PROTON:-0}" != "1" ] \
+            && [ -f "${_mustang_dir}/resources/app/build/index.html" ] \
+            && [ -x /usr/bin/chromium ] \
+            && [ -x /usr/local/bin/steam-arm-electron-native.py ]; then
+            exec /usr/bin/python3 /usr/local/bin/steam-arm-electron-native.py \
+                "${_mustang_dir}/resources/app/build" \
+                "${STEAM_COMPAT_DATA_PATH:-/tmp}/native-chromium-profile"
+        fi
+        case "$_mustang_exe" in
+            *-Win64-Shipping.exe|*-Win64-Shipping.EXE)
+                case " $* " in
+                    *" -dx11 "*|*" -dx12 "*|*" -vulkan "*) ;;
+                    *) set -- "$@" -dx11 ;;
+                esac
+                case " $* " in
+                    *" -nohangdetector "*) ;;
+                    *) set -- "$@" -nohangdetector ;;
+                esac
+                ;;
+        esac
+        if [ -f "${_mustang_dir}/vk_swiftshader.dll" ] && [ -f "${_mustang_dir}/libEGL.dll" ]; then
+            export PROTON_USE_WINED3D=1
+            case ";${WINEDLLOVERRIDES-};" in
+                *";vulkan-1="*) ;;
+                *) export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+${WINEDLLOVERRIDES};}vulkan-1=n" ;;
+            esac
+            case " $* " in
+                *" --disable-gpu-compositing "*) ;;
+                *) set -- "$@" --no-sandbox --disable-gpu-compositing --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader ;;
+            esac
+        fi
+    fi
+    exec "$@"
+fi
+
+'''
+if anchor in txt and "mustang-chroot-slr4-bypass-v14" not in txt:
+    txt = txt.replace(anchor, patch + anchor, 1)
+    open(p, "w", encoding="utf-8").write(txt)
+PY
+    chown "${U_ID}:${U_ID}" "$_slr" 2>/dev/null || true
+    chmod 0755 "$_slr" 2>/dev/null || true
+}
+
+ulimit -n 65536 2>/dev/null || true
+
+bridge_sock() {
+    src="$1"; dst="$2"
+    [ -S "$src" ] || return 0
+    chmod 0666 "$src" 2>/dev/null || true
+    if mountpoint -q "$dst" 2>/dev/null; then
+        _si=$(stat -c '%d:%i' "$src" 2>/dev/null || true)
+        _di=$(stat -c '%d:%i' "$dst" 2>/dev/null || true)
+        if [ -n "$_si" ] && [ "$_si" = "$_di" ]; then
+            return 0
+        fi
+        umount -l "$dst" 2>/dev/null || umount "$dst" 2>/dev/null || true
+    fi
+    touch "$dst"
+    chown "${U_ID}:${U_ID}" "$dst" 2>/dev/null || true
+    mount --bind "$src" "$dst" 2>/dev/null || true
+}
+
+bridge_sock "${GUI_RUN}/wayland-0" "${U_RUN}/wayland-0"
+bridge_sock "${GUI_RUN}/pipewire-0" "${U_RUN}/pipewire-0"
+bridge_sock "${GUI_RUN}/pipewire-0-manager" "${U_RUN}/pipewire-0-manager"
+bridge_sock "${GUI_RUN}/pulse/native" "${U_RUN}/pulse/native"
+
+# Start a lightweight session D-Bus for mustang if not already active
+if ! pgrep -u "${U_ID}" -f "dbus-daemon.*${U_RUN}/bus" >/dev/null 2>&1; then
+    rm -f "${U_RUN}/bus"
+    /usr/sbin/runuser -u "${U_NAME}" -- /usr/bin/env -i \
+        PATH="$PATH" HOME="$U_HOME" XDG_RUNTIME_DIR="$U_RUN" \
+        /usr/bin/dbus-daemon --session --address="unix:path=${U_RUN}/bus" --fork >/dev/null 2>&1 || true
+fi
+
+# Ensure FEX binfmt_misc handlers are active
+if [ ! -e /proc/sys/fs/binfmt_misc/FEX-x86_64 ]; then
+    mountpoint -q /proc/sys/fs/binfmt_misc || mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc 2>/dev/null || true
+    /etc/init.d/systemd-binfmt restart >/dev/null 2>&1 || true
+fi
+
+add_xrandr_modes() {
+    _d="$1"
+    [ -n "$_d" ] || return 0
+    # Standard 16:9 handheld gaming modes + Pixel 10 Pro XL native ~2.44:1 ultrawide modes (zero black bars)
+    while read -r _name _modeline; do
+        [ -n "$_name" ] || continue
+        /usr/bin/xrandr -d "$_d" --newmode "$_name" $_modeline >/dev/null 2>&1 || true
+        /usr/bin/xrandr -d "$_d" --addmode XWAYLAND0 "$_name" >/dev/null 2>&1 || true
+    done <<'MODES'
+1366x768   85.25 1366 1440 1576 1792 768 771 781 798 -hsync +vsync
+1152x648   60.00 1152 1208 1320 1488 648 651 656 673 -hsync +vsync
+960x540    40.75 960 1000 1096 1232 540 543 548 562 -hsync +vsync
+854x480    32.25 854 888 968 1088 480 483 488 500 -hsync +vsync
+800x450    28.00 800 832 904 1008 450 453 458 469 -hsync +vsync
+1800x738   107.75 1800 1896 2080 2360 738 741 751 765 -hsync +vsync
+1600x656   84.75 1600 1680 1840 2080 656 659 669 681 -hsync +vsync
+1440x590   68.25 1440 1512 1656 1872 590 593 603 614 -hsync +vsync
+1200x492   46.75 1200 1256 1376 1552 492 495 505 513 -hsync +vsync
+960x394    29.75 960 992 1080 1208 394 397 407 413 -hsync +vsync
+MODES
+}
+
+# If Steam ARM and its scoped Xwayland are already running, forward arguments cleanly
+if [ -r "$XW_PID_FILE" ] && [ -r "$DISP_FILE" ]; then
+    OLD_XW=$(tr -dc '0-9' < "$XW_PID_FILE" 2>/dev/null || true)
+    OLD_DISP=$(cat "$DISP_FILE" 2>/dev/null || true)
+    if [ -n "$OLD_XW" ] && kill -0 "$OLD_XW" 2>/dev/null && pgrep -u "${U_ID}" -x steam >/dev/null 2>&1; then
+        XW_PID="$OLD_XW"
+        add_xrandr_modes "$OLD_DISP"
+        patch_steamwebhelper
+        patch_slr4_chroot
+        start_onboard_and_toggle
+        exec /usr/sbin/runuser -u "${U_NAME}" -- /usr/bin/env -i \
+            PATH="$PATH" HOME="$U_HOME" USER="$U_NAME" LANG=zh_CN.UTF-8 \
+            XDG_RUNTIME_DIR="$U_RUN" DBUS_SESSION_BUS_ADDRESS="unix:path=${U_RUN}/bus" \
+            PULSE_SERVER="unix:${U_RUN}/pulse/native" \
+            DISPLAY="$OLD_DISP" WAYLAND_DISPLAY=wayland-0 \
+            LIBGL_ALWAYS_SOFTWARE=1 \
+            MESA_SHADER_CACHE_DIR="${U_HOME}/.cache/mesa_shader_cache_db" \
+            MESA_SHADER_CACHE_MAX_SIZE=1G \
+            /usr/local/bin/steam-arm "$@"
+    fi
+fi
+
+# Clean up any leftover dead Xwayland / OSK toggle PID
+if [ -r "$XW_PID_FILE" ]; then
+    OLD_XW=$(tr -dc '0-9' < "$XW_PID_FILE" 2>/dev/null || true)
+    [ -n "$OLD_XW" ] && kill "$OLD_XW" 2>/dev/null || true
+    rm -f "$XW_PID_FILE" "$DISP_FILE"
+fi
+if [ -r "$OSK_PID_FILE" ]; then
+    OLD_OP=$(tr -dc '0-9' < "$OSK_PID_FILE" 2>/dev/null || true)
+    [ -n "$OLD_OP" ] && kill "$OLD_OP" 2>/dev/null || true
+    rm -f "$OSK_PID_FILE"
+fi
+
+cleanup() {
+    if [ -n "${XW_PID:-}" ] && [ "$(tr -dc '0-9' < "$XW_PID_FILE" 2>/dev/null || true)" = "$XW_PID" ]; then
+        for p in "${OSK_BTN_PID:-}" "${OBD_PID:-}" "${SDB_PID:-}" "${OB_PID:-}" "${XW_PID:-}"; do
+            [ -n "$p" ] && kill "$p" 2>/dev/null || true
+        done
+        sleep 0.2
+        for p in "${OSK_BTN_PID:-}" "${OBD_PID:-}" "${SDB_PID:-}" "${OB_PID:-}" "${XW_PID:-}"; do
+            [ -n "$p" ] && kill -9 "$p" 2>/dev/null || true
+        done
+        rm -f "$XW_PID_FILE" "$DISP_FILE" "$OSK_PID_FILE" "$X11_BUS"
+    fi
+}
+trap cleanup EXIT INT TERM
+
+# Pick first free X11 display :9..:19
+DISP_NUM=""
+n=9
+while [ "$n" -le 19 ]; do
+    if [ ! -e "/tmp/.X11-unix/X${n}" ] && [ ! -e "/tmp/.X${n}-lock" ]; then
+        DISP_NUM="$n"
+        break
+    fi
+    n=$((n + 1))
+done
+[ -n "$DISP_NUM" ] || DISP_NUM=9
+DISP=":${DISP_NUM}"
+
+# Launch scoped Xwayland with PowerVR Zink GLAMOR so Steam/CEF gets DRI3 + GLX
+env -i PATH="$PATH" HOME=/root XDG_RUNTIME_DIR="$GUI_RUN" WAYLAND_DISPLAY=wayland-0 \
+    MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink PVR_ICD_SYNC_SUBMIT=0 \
+    MESA_SHADER_CACHE_DIR=/root/.cache/mesa_shader_cache_db MESA_SHADER_CACHE_MAX_SIZE=1G \
+    /usr/bin/Xwayland "$DISP" -ac -noreset >"$XW_LOG" 2>&1 &
+XW_PID=$!
+echo "$XW_PID" > "$XW_PID_FILE"
+printf '%s\n' "$DISP" > "$DISP_FILE"
+chown "${U_ID}:${U_ID}" "$DISP_FILE" 2>/dev/null || true
+
+i=0
+while [ "$i" -lt 40 ]; do
+    if [ -S "/tmp/.X11-unix/X${DISP_NUM}" ] && /usr/bin/xrandr -d "$DISP" >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.15
+    i=$((i + 1))
+done
+
+# 1280x1600 scales cleanly into 537px Phoc width while fitting Steam Deck 1280x800 and Desktop UI above OSK
+/usr/bin/xrandr -d "$DISP" --newmode p1280x1600 173.00 1280 1376 1512 1744 1600 1603 1613 1656 -hsync +vsync >/dev/null 2>&1 || true
+/usr/bin/xrandr -d "$DISP" --addmode XWAYLAND0 p1280x1600 >/dev/null 2>&1 || true
+/usr/bin/xrandr -d "$DISP" --output XWAYLAND0 --mode p1280x1600 >/dev/null 2>&1 || true
+add_xrandr_modes "$DISP"
+/usr/bin/xsetroot -display "$DISP" -solid "#0e141b" >/dev/null 2>&1 || true
+
+# Start lightweight X11 window manager so Steam dialogs/windows resize above OSK and stay draggable
+if [ -x /usr/bin/openbox ]; then
+    OB_CFG=""
+    [ -r /etc/mustang-steam-openbox.xml ] && OB_CFG="--config-file /etc/mustang-steam-openbox.xml"
+    env -i PATH="$PATH" HOME=/root DISPLAY="$DISP" \
+        /usr/bin/openbox $OB_CFG >"$OB_LOG" 2>&1 &
+    OB_PID=$!
+    sleep 0.25
+fi
+
+# Native X11 Onboard OSK + floating non-focus-stealing Wayland toggle pill
+patch_steamwebhelper
+patch_slr4_chroot
+start_onboard_and_toggle
+
+# Run Steam ARM as mustang on performance cores with PowerVR GPU acceleration.
+/usr/sbin/runuser -u "${U_NAME}" -- /usr/bin/env -i \
+    PATH="$PATH" HOME="$U_HOME" USER="$U_NAME" LANG=zh_CN.UTF-8 \
+    XDG_RUNTIME_DIR="$U_RUN" DBUS_SESSION_BUS_ADDRESS="unix:path=${U_RUN}/bus" \
+    PULSE_SERVER="unix:${U_RUN}/pulse/native" \
+    DISPLAY="$DISP" WAYLAND_DISPLAY=wayland-0 \
+    XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=Phosh:GNOME \
+    LIBGL_ALWAYS_SOFTWARE=1 \
+    MESA_SHADER_CACHE_DIR="${U_HOME}/.cache/mesa_shader_cache_db" \
+    MESA_SHADER_CACHE_MAX_SIZE=1G \
+    /usr/bin/taskset -c 2-7 /usr/local/bin/steam-arm "$@"
+
+sleep 2
+while pgrep -u "${U_ID}" -x steam >/dev/null 2>&1; do
+    sleep 2
+done
