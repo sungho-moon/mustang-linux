@@ -6,6 +6,19 @@
 
 ---
 
+## 实机展示（Google Pixel 10 Pro XL）
+
+| Debian 13 (Trixie) 系统信息 | Phosh 120Hz 桌面应用抽屉 | Phosh 控制中心（蜂窝/Wi-Fi/亮度/音量/电源） |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/01-debian13-system-info.jpg" width="260" alt="Debian 13 系统信息" /> | <img src="docs/screenshots/02-phosh-desktop-apps.jpg" width="260" alt="Phosh 120Hz 桌面" /> | <img src="docs/screenshots/03-phosh-control-center.jpg" width="260" alt="Phosh 控制中心" /> |
+
+<p align="center">
+  <img src="docs/screenshots/04-steam-arm64-landscape.jpg" width="760" alt="Steam ARM64 + FEX + Proton 实机运行" /><br/>
+  <em>横屏原生运行 Steam ARM64 + Steam Linux Runtime 4.0 + FEX-Emu + Proton</em>
+</p>
+
+---
+
 ## v2.0 核心特性
 
 - **真正开箱即用：3 步手机端一键部署（`Mustang-Linux-Launcher-v2.0.1.zip`，约 525 KB）**

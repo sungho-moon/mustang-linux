@@ -12,7 +12,11 @@
 
 [B]Zero kernel flashing. Zero partition edits. Zero permanent impact on Android. Tested on Android 17 AND Android 18 "Daifuku" Beta 1 (Stock GKI Kernel 6.12.92).[/B]
 
-[B][SIZE=4]What's New in v2.0[/SIZE][/B]
+[B][SIZE=4]Screenshots (Real Pixel 10 Pro XL Hardware)[/SIZE][/B]
+[IMG]https://raw.githubusercontent.com/sungho-moon/mustang-linux/main/docs/screenshots/04-steam-arm64-landscape.jpg[/IMG]
+[IMG]https://raw.githubusercontent.com/sungho-moon/mustang-linux/main/docs/screenshots/02-phosh-desktop-apps.jpg[/IMG] [IMG]https://raw.githubusercontent.com/sungho-moon/mustang-linux/main/docs/screenshots/03-phosh-control-center.jpg[/IMG] [IMG]https://raw.githubusercontent.com/sungho-moon/mustang-linux/main/docs/screenshots/01-debian13-system-info.jpg[/IMG]
+
+[B][SIZE=4]What's New in v2.0 / v2.0.1[/SIZE][/B]
 [LIST]
 [*][B]3-Step Out-of-the-Box Installer Module ([ICODE]Mustang-Linux-Launcher-v2.0.1.zip[/ICODE], ~525 KB):[/B] Flash in KernelSU/ReSukiSU/APatch/Magisk, place the rootfs archive in [ICODE]/sdcard/Download/[/ICODE], open the module's [B]WebUI[/B], run the built-in [B]Compatibility Check[/B], pick disk size (32/48/64 GB sparse ext4), and tap [B]Deploy[/B].
 [*][B]Automatic OTA Driver Sync ([ICODE]sync-android-vendor.sh[/ICODE]):[/B] Extracts PowerVR & Bionic libs directly from [I]your own phone[/I] whenever [ICODE]ro.build.fingerprint[/ICODE] changes — [B]100% legal (zero proprietary blobs distributed)[/B] and automatically survives monthly OTAs & major Android upgrades!

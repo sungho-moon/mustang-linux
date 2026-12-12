@@ -6,6 +6,19 @@ Run a full hardware-accelerated **Debian 13 (Trixie) ARM64** desktop (**Phoc/Pho
 
 ---
 
+## Screenshots (Real Hardware — Pixel 10 Pro XL)
+
+| Debian 13 (Trixie) System Info | Phosh 120Hz App Drawer | Phosh Control Center (Wi-Fi / Cellular / Power) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/01-debian13-system-info.jpg" width="260" alt="Debian 13 System Info" /> | <img src="docs/screenshots/02-phosh-desktop-apps.jpg" width="260" alt="Phosh 120Hz App Drawer" /> | <img src="docs/screenshots/03-phosh-control-center.jpg" width="260" alt="Phosh Control Center" /> |
+
+<p align="center">
+  <img src="docs/screenshots/04-steam-arm64-landscape.jpg" width="760" alt="Steam ARM64 + FEX + Proton on Pixel 10 Pro XL" /><br/>
+  <em>Landscape Steam ARM64 + Steam Linux Runtime 4.0 + FEX-Emu + Proton running natively on Pixel 10 Pro XL</em>
+</p>
+
+---
+
 ## Highlights (What's New in v2.0)
 
 - **3-Step Out-of-the-Box Deployment (`Mustang-Linux-Launcher-v2.0.1.zip`, ~525 KB)**
