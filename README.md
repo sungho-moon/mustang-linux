@@ -8,7 +8,7 @@ Run a full hardware-accelerated **Debian 13 (Trixie) ARM64** desktop (**Phoc/Pho
 
 ## Highlights (What's New in v2.0)
 
-- **3-Step Out-of-the-Box Deployment (`Mustang-Linux-Launcher-v2.0.zip`, 525 KB)**
+- **3-Step Out-of-the-Box Deployment (`Mustang-Linux-Launcher-v2.0.1.zip`, ~525 KB)**
   - Flash the KernelSU / ReSukiSU / APatch / Magisk module, drop the rootfs archive into `/sdcard/Download/`, and tap **1-Click Deploy** inside the module's **WebUI** (choose 32 / 48 / 64 GB sparse `ext4`).
   - **Automatic OTA Adaptation (`sync-android-vendor.sh`)**: Extracts PowerVR & Bionic libraries directly from *your own phone's* `/vendor`, `/system`, and `/apex` whenever `ro.build.fingerprint` changes — **100% legal (zero proprietary blobs distributed)** and immune to Android OTA driver mismatches.
   - **Hot-Update Overlay (`apply-overlay.sh`)**: Future bugfixes and ICD upgrades ship inside the ~525 KB module zip and update your Debian image atomically on next entry — no multi-GB re-downloads.
@@ -29,19 +29,32 @@ Run a full hardware-accelerated **Debian 13 (Trixie) ARM64** desktop (**Phoc/Pho
 
 ---
 
+## Verified & Compatible Versions
+
+| Device | Android Version | Kernel Branch | Status | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **Pixel 10 Pro XL (`mustang`)** | **Android 18 "Daifuku" Beta 1 (`DP21.261120.006`)** | **Stock GKI `6.12.92`** | **Verified** | Full daily-use & Steam/DXVK verified (`PowerVR 26.1@7036548`, Vulkan `1.4.344`) |
+| **Pixel 10 Pro XL (`mustang`)** | **Android 17** | **Stock GKI `6.12.x`** | **Verified** | Verified prior to Android 18 upgrade |
+| **Pixel 10 Pro XL (`mustang`)** | Other Android 16 / 17 (QPR2/QPR3 Beta) / 18 builds | **Other `6.12.x` GKI** (e.g. `6.12.81`) | **Theoretically Compatible** | Auto-adapted via `sync-android-vendor.sh`, `libforce_out0.so`, and `libsysvipc_shim.so` (untested — feedback welcome!) |
+| Any device | Any | `6.6.x` or non-`6.12` | **Not Supported** | `6.6` belongs to older-generation hardware; non-`mustang` devices are blocked by `deploy-image.sh` |
+
+> **Testing another `6.12.x` build?** Tap **Compatibility Check** inside the KernelSU WebUI (or run `/data/local/mustang-debian/deploy-image.sh --check`) and share the generated report (`ro.build.fingerprint`, `uname -r`, and node probe results) in GitHub Issues or the XDA thread!
+
+---
+
 ## Quick Start (3 Steps on Device)
 
 > **Requirements**: Rooted Google Pixel 10 Pro XL (`mustang`, KernelSU / ReSukiSU / APatch / Magisk) with at least 12 GB free on `/data`.
 
 1. **Download**:
-   - `Mustang-Linux-Launcher-v2.0.zip` (525 KB) — from [GitHub Releases](../../releases) or [Hugging Face](https://huggingface.co/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/Mustang-Linux-Launcher-v2.0.zip)
+   - `Mustang-Linux-Launcher-v2.0.1.zip` (~525 KB) — from [GitHub Releases](../../releases)
    - Full Golden Master rootfs (`mustang-debian13-full.tar.gz`, **4.27 GiB single file, no splitting**):
      - **Global Direct (Hugging Face)**: https://huggingface.co/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/mustang-debian13-full.tar.gz
      - **China Mirror (`hf-mirror`)**: https://hf-mirror.com/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/mustang-debian13-full.tar.gz
      - **SHA-256**: `4bf9710f36608d5981dfc4bffbf418651b340ef245c1856a94d4de8a136693ac`
    - Place `mustang-debian13-full.tar.gz` into `/sdcard/Download/`.
 2. **Flash Module**:
-   - Install `Mustang-Linux-Launcher-v2.0.zip` in KernelSU / ReSukiSU / Magisk Manager and reboot once.
+   - Install `Mustang-Linux-Launcher-v2.0.1.zip` in KernelSU / ReSukiSU / Magisk Manager and reboot once.
 3. **1-Click Deploy & Launch**:
    - Open the module's **WebUI** → select virtual disk size (`32 / 48 / 64 GB` sparse ext4) → tap **Deploy**.
    - Once complete (~1–3 min), tap **Enter Debian 13**!

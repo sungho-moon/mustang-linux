@@ -4,7 +4,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VER="v2.0"
+VER="v2.0.1"
 STAGE="$ROOT/prebuilt-stage"
 MOD_SRC="$ROOT/ksu-module/mustang_debian_launcher"
 OUT="$ROOT/release-artifacts"
@@ -83,7 +83,7 @@ cp -f "$WORK/overlay-version" "$MOD_WORK/overlay/overlay-version"
 chmod 755 "$MOD_WORK/action.sh" "$MOD_WORK/customize.sh" "$MOD_WORK/scripts/"*.sh
 
 ZIP_OUT="$OUT/Mustang-Linux-Launcher-${VER}.zip"
-rm -f "$ZIP_OUT"
+rm -f "$ZIP_OUT" "$OUT/Mustang-Linux-Launcher-v2.0.zip"
 (cd "$MOD_WORK" && python3 -c "
 import os, zipfile
 with zipfile.ZipFile('$ZIP_OUT', 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
@@ -109,7 +109,7 @@ cp -f "$WORK/overlay-version" "$PB_WORK/overlay/overlay-version"
 cp -f "$ROOT/LICENSE" "$ROOT/THIRD-PARTY-NOTICES.md" "$PB_WORK/"
 
 PB_OUT="$OUT/mustang-linux-prebuilt-${VER}.tar.gz"
-rm -f "$PB_OUT" "$OUT/mustang-linux-prebuilt-v1.0.tar.gz"
+rm -f "$PB_OUT" "$OUT/mustang-linux-prebuilt-v1.0.tar.gz" "$OUT/mustang-linux-prebuilt-v2.0.tar.gz"
 tar -czf "$PB_OUT" --owner=0 --group=0 -C "$PB_WORK" .
 
 # 4. Generate SHA256SUMS.txt

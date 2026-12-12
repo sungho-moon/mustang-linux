@@ -1,6 +1,7 @@
 #!/system/bin/sh
 # One-click on-device deployer for Mustang Linux Debian 13 ext4 image.
-# Usage: deploy-image.sh [SIZE_GB] [ARCHIVE_PATH]
+# Usage: deploy-image.sh [--check] | [SIZE_GB] [ARCHIVE_PATH]
+#   --check      : Run device/kernel/sysfs compatibility check only (no writes to image)
 #   SIZE_GB      : Target sparse ext4 size in GB (default: 32; supports 24..128)
 #   ARCHIVE_PATH : Optional path; auto-detects /sdcard/Download/mustang-debian13-*
 set +e
@@ -10,11 +11,91 @@ MNT="$BASE/mnt"
 IMG="$BASE/debian-arm64.ext4"
 LOG="$BASE/deploy.log"
 LOCK="$BASE/deploy.lock"
+REPORT="$BASE/compat-report.txt"
+
+mkdir -p "$BASE"
+
+run_compat_check() {
+    DEV="$(getprop ro.product.device 2>/dev/null || echo unknown)"
+    MODEL="$(getprop ro.product.model 2>/dev/null || echo unknown)"
+    REL="$(getprop ro.build.version.release 2>/dev/null || echo unknown)"
+    SDK="$(getprop ro.build.version.sdk 2>/dev/null || echo unknown)"
+    BUILD_ID="$(getprop ro.build.id 2>/dev/null || echo unknown)"
+    FP="$(getprop ro.build.fingerprint 2>/dev/null || echo unknown)"
+    KVER="$(uname -r 2>/dev/null || echo unknown)"
+
+    COMPAT_RC=0
+    echo "=== Mustang Linux v2.0.1 Compatibility Report ==="
+    echo "Device      : $DEV ($MODEL)"
+    echo "Android     : $REL (SDK $SDK, Build $BUILD_ID)"
+    echo "Fingerprint : $FP"
+    echo "Kernel      : $KVER"
+
+    if [ "$DEV" != "mustang" ]; then
+        echo "Device Check: FAIL — Mustang Linux requires Google Pixel 10 Pro XL (mustang / Tensor G5 / PowerVR DXT-48-1536)."
+        if [ "${ALLOW_UNSUPPORTED_DEVICE:-0}" != "1" ]; then
+            echo "ERROR: Aborting on unsupported device '$DEV' (set ALLOW_UNSUPPORTED_DEVICE=1 only for developer testing)."
+            COMPAT_RC=12
+        else
+            echo "WARNING: ALLOW_UNSUPPORTED_DEVICE=1 set; bypassing device block!"
+        fi
+    else
+        echo "Device Check: PASS (mustang)"
+    fi
+
+    case "$KVER" in
+        6.12.92*)
+            if [ "$SDK" = "37" ] || echo "$BUILD_ID" | grep -q "^DP21"; then
+                echo "Kernel Check: VERIFIED — Android 18 Beta 1 (DP21) Stock GKI 6.12.92"
+            else
+                echo "Kernel Check: THEORETICALLY COMPATIBLE — 6.12.92 GKI branch"
+            fi
+            ;;
+        6.12.*)
+            echo "Kernel Check: THEORETICALLY COMPATIBLE — 6.12.x GKI branch (auto-adapted via sync-android-vendor.sh & shims; please share this report on XDA/GitHub!)"
+            ;;
+        6.6.*)
+            echo "Kernel Check: WARNING — 6.6.x kernel detected (older generation kernel; NOT supported on Pixel 10 Pro XL)."
+            ;;
+        *)
+            echo "Kernel Check: WARNING — Untested non-6.12 kernel ($KVER). Proceed at your own risk!"
+            ;;
+    esac
+
+    check_node() {
+        _label="$1"; _path="$2"; _req="$3"
+        if [ -e "$_path" ]; then
+            echo "  [OK]   $_label ($_path)"
+        elif [ "$_req" = "fatal" ]; then
+            echo "  [FAIL] $_label ($_path MISSING — required)"
+            COMPAT_RC=13
+        else
+            echo "  [WARN] $_label ($_path missing — non-fatal, may limit feature)"
+        fi
+    }
+
+    echo "Hardware & Kernel Node Probes:"
+    check_node "PowerVR Vulkan Driver" "/vendor/lib64/hw/vulkan.powervr.so" "fatal"
+    check_node "DMA-Heap (cached)"     "/dev/dma_heap/system" "fatal"
+    check_node "DMA-Heap (uncached)"   "/dev/dma_heap/system-uncached" "warn"
+    check_node "DRM Display Card"      "/dev/dri/card0" "warn"
+    check_node "DSU Devfreq"           "/sys/class/devfreq/200c0780.dsufreq" "warn"
+    check_node "GPU Devfreq"           "/sys/class/devfreq/34f00000.gpu0" "warn"
+    check_node "GPU Thermal Vote"      "/sys/class/devfreq/34f00000.gpu0/vote_manager/thermal_max_freq" "warn"
+    echo "================================================="
+    return "$COMPAT_RC"
+}
+
+if [ "${1:-}" = "--check" ]; then
+    run_compat_check | tee "$REPORT"
+    # Retrieve exit code cleanly in POSIX /system/bin/sh (no pipefail)
+    run_compat_check >/dev/null 2>&1
+    exit $?
+fi
 
 SIZE_GB="${1:-32}"
 CUSTOM_SRC="${2:-}"
 
-mkdir -p "$BASE"
 if [ -f "$LOCK" ]; then
     OLD_PID=$(cat "$LOCK" 2>/dev/null)
     if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
@@ -28,10 +109,13 @@ trap 'rm -f "$LOCK"' EXIT
 exec > "$LOG" 2>&1
 echo "=== Mustang Linux Deploy Start $(date) ==="
 
-DEV="$(getprop ro.product.device 2>/dev/null || echo unknown)"
-echo "[1/6] Device: $DEV | Android SDK: $(getprop ro.build.version.sdk 2>/dev/null) | Kernel: $(uname -r)"
-if [ "$DEV" != "mustang" ]; then
-    echo "WARNING: Expected device 'mustang' (Pixel 10 Pro XL), detected '$DEV'. Continuing anyway..."
+echo "[1/6] Running pre-deployment compatibility check..."
+run_compat_check > "$REPORT" 2>&1
+CHECK_RC=$?
+cat "$REPORT"
+if [ "$CHECK_RC" -ne 0 ]; then
+    echo "ERROR: Compatibility check failed (rc=$CHECK_RC). Existing image untouched."
+    exit "$CHECK_RC"
 fi
 
 case "$SIZE_GB" in

@@ -8,7 +8,7 @@
 
 ## v2.0 核心特性
 
-- **真正开箱即用：3 步手机端一键部署（`Mustang-Linux-Launcher-v2.0.zip`，仅 525 KB）**
+- **真正开箱即用：3 步手机端一键部署（`Mustang-Linux-Launcher-v2.0.1.zip`，约 525 KB）**
   - 刷入 KernelSU / ReSukiSU / APatch / Magisk 模块，将镜像包放入 `/sdcard/Download/`，在模块 **WebUI** 中选好容量（`32 / 48 / 64 GB` 稀疏镜像）点 **「一键部署」** 即可完成初始化并秒进桌面。
   - **OTA 自动适配本机 GPU 驱动（`sync-android-vendor.sh`）**：按 `ro.build.fingerprint` 自动从用户**自己手机的 `/vendor`、`/system`、`/apex`** 提取 PowerVR 驱动与 Bionic 运行库——**100% 合规零闭源分发**，系统月度更新或大版本 OTA 升级后不再黑屏。
   - **525 KB 增量热更新（`apply-overlay.sh`）**：后续所有自研驱动与脚本更新随模块包下发，下次进入 Debian 自动原子更新，无需重复下载数 GB 镜像。
@@ -29,19 +29,32 @@
 
 ---
 
+## 已验证与兼容版本说明
+
+| 机型 | Android 系统版本 | 内核分支 | 状态 | 说明 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Pixel 10 Pro XL (`mustang`)** | **Android 18 "Daifuku" Beta 1 (`DP21.261120.006`)** | **官方 GKI `6.12.92`** | **已实测验证** | 桌面、PowerVR Vulkan `1.4.344`、Steam/DXVK 与日常调度全流程通过 |
+| **Pixel 10 Pro XL (`mustang`)** | **Android 17** | **官方 GKI `6.12.x`** | **已实测验证** | 升级 Android 18 前已完整验证 |
+| **Pixel 10 Pro XL (`mustang`)** | 其他 Android 16 / 17（如 QPR2 / QPR3 Beta）/ 18 系统 | **其他 `6.12.x` 内核**（如 `6.12.81`） | **理论适配** | 通过 `sync-android-vendor.sh` 自动提取本机驱动 + `libforce_out0`/`libsysvipc_shim` 自适应，未逐一实测，欢迎反馈 |
+| 其他机型 / 旧内核 | 任意 | `6.6.x` 或非 `6.12` 内核 | **不支持** | `6.6` 属于上一代硬件内核；非 `mustang` 机型会被 `deploy-image.sh` 自动拦截 |
+
+> **如何反馈你的系统版本？** 刷入模块后可在 WebUI 点击 **「设备与内核兼容性检测」**（或执行 `/data/local/mustang-debian/deploy-image.sh --check`），直接复制生成的报告（含 `ro.build.fingerprint`、`uname -r` 与关键 sysfs/dma_heap 节点探测结果）发到 GitHub Issue 或 XDA 帖子，帮助持续完善兼容表！
+
+---
+
 ## 3 步快速部署（全程手机端）
 
 > **前置条件**：已 Root（KernelSU / ReSukiSU / APatch / Magisk）的 Google Pixel 10 Pro XL（`mustang`），`/data` 至少剩余 12 GB 空间。
 
 1. **下载文件**：
-   - `Mustang-Linux-Launcher-v2.0.zip`（525 KB）：从 [GitHub Releases](../../releases) 或 [Hugging Face](https://huggingface.co/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/Mustang-Linux-Launcher-v2.0.zip) 下载；
+   - `Mustang-Linux-Launcher-v2.0.1.zip`（约 525 KB）：从 [GitHub Releases](../../releases) 下载；
    - Full 开箱即用完整镜像 `mustang-debian13-full.tar.gz`（**4.27 GiB 单文件直下、免分卷、免登录**）：
      - **全球直链（Hugging Face）**：https://huggingface.co/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/mustang-debian13-full.tar.gz
      - **国内高速直链（hf-mirror）**：https://hf-mirror.com/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/mustang-debian13-full.tar.gz
      - **SHA-256**：`4bf9710f36608d5981dfc4bffbf418651b340ef245c1856a94d4de8a136693ac`
    - 将 `mustang-debian13-full.tar.gz` 放入手机 `/sdcard/Download/`。
 2. **刷入模块**：
-   - 在 KernelSU / ReSukiSU / Magisk 中刷入 `Mustang-Linux-Launcher-v2.0.zip` 并重启一次。
+   - 在 KernelSU / ReSukiSU / Magisk 中刷入 `Mustang-Linux-Launcher-v2.0.1.zip` 并重启一次。
 3. **WebUI 一键部署并进入**：
    - 打开模块的 **WebUI** → 选择虚拟磁盘容量（推荐日常 `32 GB`、Steam 游戏 `48 GB`）→ 点击 **「一键部署 / 解压镜像」**；
    - 等待 1–3 分钟部署完成，点击 **「一键进入 Debian 13」** 即可体验！

@@ -32,32 +32,37 @@
 
 ---
 
-#### 二、手机端 3 步开箱即用（全程不用电脑）
+#### 二、已验证与兼容版本说明
+- **已实测通过**：Pixel 10 Pro XL（`mustang`）上的 **Android 18 Beta 1（`DP21.261120.006`，官方 GKI 内核 `6.12.92`）** 与 **Android 17（`6.12.x`）**；
+- **理论适配**：Pixel 10 Pro XL 上其他 **`6.12.x` 内核**系统（例如 Android 17 QPR2 / QPR3 Beta、`6.12.81` 等），本机驱动与兼容层均在部署时自动适配（欢迎在 WebUI 点「设备与内核兼容性检测」后贴出结果反馈！）；
+- **不支持**：`6.6` 内核（上一代机型内核）及非 Pixel 10 Pro XL 机型（部署脚本会自动拦截保护）。
+
+---
+
+#### 三、手机端 3 步开箱即用（全程不用电脑）
 > **要求**：已 Root（KernelSU / ReSukiSU / APatch / Magisk）的 Google Pixel 10 Pro XL（`mustang`），剩余存储 ≥ 12 GB。
 
-1. 下载 `Mustang-Linux-Launcher-v2.0.zip`（525 KB）和完整镜像包 `mustang-debian13-full.tar.gz`，把镜像包放进手机 `Download` 文件夹；
-2. 在 KernelSU / ReSukiSU / Magisk 刷入 `Mustang-Linux-Launcher-v2.0.zip` 并重启一次；
-3. 打开该模块的 **WebUI** → 选容量（日常 32G / 游戏 48G）→ 点 **「一键部署」**（约 1–3 分钟）→ 完成后点 **「一键进入 Debian 13」** 即可！
+1. 下载 `Mustang-Linux-Launcher-v2.0.1.zip`（约 525 KB）和完整镜像包 `mustang-debian13-full.tar.gz`，把镜像包放进手机 `Download` 文件夹；
+2. 在 KernelSU / ReSukiSU / Magisk 刷入 `Mustang-Linux-Launcher-v2.0.1.zip` 并重启一次；
+3. 打开该模块的 **WebUI** → 先点 **「设备与内核兼容性检测」** → 选容量（日常 32G / 游戏 48G）→ 点 **「一键部署」**（约 1–3 分钟）→ 完成后点 **「一键进入 Debian 13」** 即可！
 
 *(以后发新版本修复，覆盖刷入几百 KB 的模块包就会自动热更新，不用重下镜像！)*
 
 ---
 
-#### 三、返回安卓 & 救场方式
+#### 四、返回安卓 & 救场方式
 - 正常返回：下拉控制中心点 **重启 / 关机**，或点桌面「返回 Android」图标；
 - 紧急返回：任何时候同时长按 **电源键 + 音量下键 3 秒** 即可安全卸载镜像并重启回安卓。
 
 ---
 
-#### 四、开源地址与单文件直链下载（免分卷、免登录）
+#### 五、开源地址与单文件直链下载（免分卷、免登录）
+- **GitHub Releases（最新 `v2.0.1` 一键模块与说明）**：https://github.com/sungho-moon/mustang-linux/releases/tag/v2.0.1
 - **Full 完整镜像国内高速直链（4.27 GiB，`hf-mirror`）**：
   https://hf-mirror.com/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/mustang-debian13-full.tar.gz
 - **Full 完整镜像全球直链（Hugging Face）**：
   https://huggingface.co/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/mustang-debian13-full.tar.gz
-- **KSU 一键部署模块（525 KB）**：
-  https://hf-mirror.com/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/Mustang-Linux-Launcher-v2.0.zip
 - **镜像 SHA-256 校验**：`4bf9710f36608d5981dfc4bffbf418651b340ef245c1856a94d4de8a136693ac`
 - **GitHub 源码仓库（MIT 开源）**：https://github.com/sungho-moon/mustang-linux
-- **GitHub Releases（v2.0 发布页）**：https://github.com/sungho-moon/mustang-linux/releases/tag/v2.0
 
 *(配图建议：1. Phosh 120Hz 中文桌面 + 放大后的拼音键盘输入长句截图；2. KernelSU WebUI 一键部署界面截图；3. `vulkaninfo` PowerVR 1.4.344 + `vkcube` 501 FPS 截图；4. Steam 桌面 + 3D 游戏实机运行截图)*

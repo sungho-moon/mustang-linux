@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
-<title>Mustang Linux v2.0</title>
+<title>Mustang Linux v2.0.1</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -32,7 +32,7 @@
 </head>
 <body>
   <div class="card">
-    <h1>Mustang Linux <span class="tag">v2.0</span></h1>
+    <h1>Mustang Linux <span class="tag">v2.0.1</span></h1>
     <p>Google Pixel 10 Pro XL (mustang) 原生 Debian 13 + Phosh 120Hz + PowerVR Vulkan 1.4 + Steam。零刷机、OTA 自动同步本机驱动。<br>
     <b>返回安卓</b>：点击控制中心重启/关机、桌面「返回 Android」图标，或长按 <b>电源键 + 音量下 3 秒</b>。</p>
     <div class="grid">
@@ -47,7 +47,7 @@
 
   <div class="card">
     <h2>一键部署 / 重装完整镜像</h2>
-    <p>将 <code>mustang-debian13-full.tar.gz</code>（或分卷 <code>.part00/.part01</code>）放入手机 <code>Download</code> 目录后，选择虚拟磁盘容量并点击部署。会自动提取本机 PowerVR 驱动并应用最新修复。</p>
+    <p>将 <code>mustang-debian13-full.tar.gz</code> 放入手机 <code>Download</code> 目录后，选择虚拟磁盘容量并点击部署。会自动校验设备/内核兼容性、提取本机 PowerVR 驱动并应用最新修复。</p>
     <div class="row">
       <select id="sel-size">
         <option value="32" selected>32 GB 稀疏镜像（推荐日常）</option>
@@ -56,7 +56,8 @@
       </select>
     </div>
     <button class="btn-deploy" onclick="startDeploy()">一键部署 / 解压镜像</button>
-    <button class="btn-sub" onclick="resyncVendor()">重新同步本机 GPU 驱动与 v2.0 修复包</button>
+    <button class="btn-sub" onclick="runCompatCheck()">设备与内核兼容性检测（生成反馈报告）</button>
+    <button class="btn-sub" onclick="resyncVendor()">重新同步本机 GPU 驱动与 v2.0.1 修复包</button>
     <button class="btn-sub" onclick="refreshAll()">刷新状态与日志</button>
   </div>
 
@@ -156,9 +157,22 @@ async function startDeploy() {
   }
 }
 
+async function runCompatCheck() {
+  const st = document.getElementById('st');
+  st.textContent = '正在检测设备、Android 版本、内核与硬件节点...';
+  try {
+    const r = await runKsu('/data/local/mustang-debian/deploy-image.sh --check 2>&1');
+    document.getElementById('log-title').textContent = '兼容性检测报告（可复制反馈至 XDA / GitHub）';
+    document.getElementById('log').textContent = (r.stdout + '\n' + r.stderr).trim();
+    st.textContent = r.errno === 0 ? '兼容性检测通过！' : '兼容性检测发现阻断项，请查看下方报告';
+  } catch (e) {
+    st.textContent = e.message;
+  }
+}
+
 async function resyncVendor() {
   const st = document.getElementById('st');
-  st.textContent = '正在挂载镜像并重新同步本机 GPU 驱动与 v2.0 修复包...';
+  st.textContent = '正在挂载镜像并重新同步本机 GPU 驱动与 v2.0.1 修复包...';
   try {
     const cmd = 'MNT=/data/local/mustang-debian/mnt; IMG=/data/local/mustang-debian/debian-arm64.ext4; ' +
       '[ -f "$IMG" ] || { echo "镜像不存在"; exit 1; }; ' +

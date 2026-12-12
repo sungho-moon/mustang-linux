@@ -14,7 +14,7 @@
 
 [B][SIZE=4]What's New in v2.0[/SIZE][/B]
 [LIST]
-[*][B]3-Step Out-of-the-Box Installer Module ([ICODE]Mustang-Linux-Launcher-v2.0.zip[/ICODE], 525 KB):[/B] Flash in KernelSU/ReSukiSU/APatch/Magisk, place the rootfs archive in [ICODE]/sdcard/Download/[/ICODE], open the module's [B]WebUI[/B], pick disk size (32/48/64 GB sparse ext4), and tap [B]Deploy[/B].
+[*][B]3-Step Out-of-the-Box Installer Module ([ICODE]Mustang-Linux-Launcher-v2.0.1.zip[/ICODE], ~525 KB):[/B] Flash in KernelSU/ReSukiSU/APatch/Magisk, place the rootfs archive in [ICODE]/sdcard/Download/[/ICODE], open the module's [B]WebUI[/B], run the built-in [B]Compatibility Check[/B], pick disk size (32/48/64 GB sparse ext4), and tap [B]Deploy[/B].
 [*][B]Automatic OTA Driver Sync ([ICODE]sync-android-vendor.sh[/ICODE]):[/B] Extracts PowerVR & Bionic libs directly from [I]your own phone[/I] whenever [ICODE]ro.build.fingerprint[/ICODE] changes — [B]100% legal (zero proprietary blobs distributed)[/B] and automatically survives monthly OTAs & major Android upgrades!
 [*][B]525 KB Hot-Update Overlay:[/B] Future ICD/daemon fixes ship inside the small module zip and atomically update your Debian image on next entry.
 [*][B]Full Android 18 Stock GKI (6.12.92) Support — No Custom Kernel Needed:[/B]
@@ -28,21 +28,28 @@
 [*][B]Mobile Input & OSK Polish:[/B] Enlarged & raised OSK (+36% taller keys, 110px raised bottom chin, zero [ICODE]...[/ICODE] candidate truncation), ~5–24ms native C Chinese Pinyin completer, and Wayland [ICODE]text-input-v3[/ICODE] enabled across Chromium/Electron/QtWebEngine.
 [/LIST]
 
+[B][SIZE=4]Verified & Compatible Versions[/SIZE][/B]
+[LIST]
+[*][B]Verified:[/B] Pixel 10 Pro XL ([ICODE]mustang[/ICODE]) on [B]Android 18 "Daifuku" Beta 1 ([ICODE]DP21.261120.006[/ICODE], Stock GKI Kernel [ICODE]6.12.92[/ICODE])[/B] and [B]Android 17 (Stock GKI [ICODE]6.12.x[/ICODE])[/B].
+[*][B]Theoretically Compatible:[/B] Other Pixel 10 Pro XL ([ICODE]mustang[/ICODE]) builds running the [B][ICODE]6.12.x[/ICODE] GKI kernel branch[/B] (e.g., Android 17 QPR2 / QPR3 Beta, [ICODE]6.12.81[/ICODE], etc.) — GPU/Bionic libs auto-sync from your phone's [ICODE]/vendor[/ICODE], and shims auto-probe at runtime.
+[*][B]Not Supported:[/B] [ICODE]6.6.x[/ICODE] kernels (older-generation devices) and non-[ICODE]mustang[/ICODE] hardware (blocked automatically by [ICODE]deploy-image.sh[/ICODE]).
+[*][I]Testing another 6.12.x build?[/I] Tap [B]Compatibility Check[/B] in the module WebUI (or run [ICODE]/data/local/mustang-debian/deploy-image.sh --check[/ICODE]) and reply with the report ([ICODE]ro.build.fingerprint[/ICODE] + [ICODE]uname -r[/ICODE] + deploy log) so I can expand this verified list!
+[/LIST]
+
 [B][SIZE=4]Quick Start (3 Steps)[/SIZE][/B]
 [LIST=1]
-[*]Download [ICODE]Mustang-Linux-Launcher-v2.0.zip[/ICODE] (525 KB) and the single-file Full rootfs ([ICODE]mustang-debian13-full.tar.gz[/ICODE], 4.27 GiB) into [ICODE]/sdcard/Download/[/ICODE].
-[*]Flash [ICODE]Mustang-Linux-Launcher-v2.0.zip[/ICODE] in KernelSU / ReSukiSU / APatch / Magisk and reboot once.
+[*]Download [ICODE]Mustang-Linux-Launcher-v2.0.1.zip[/ICODE] (~525 KB) and the single-file Full rootfs ([ICODE]mustang-debian13-full.tar.gz[/ICODE], 4.27 GiB) into [ICODE]/sdcard/Download/[/ICODE].
+[*]Flash [ICODE]Mustang-Linux-Launcher-v2.0.1.zip[/ICODE] in KernelSU / ReSukiSU / APatch / Magisk and reboot once.
 [*]Open the module's [B]WebUI[/B] → pick disk size (32 / 48 / 64 GB) → tap [B]Deploy[/B] → tap [B]Enter Debian 13[/B]!
 [/LIST]
 [I](Prefer USB ADB from PC? Run [ICODE]./scripts/install.sh 48 /path/to/archive.tar.gz[/ICODE] on Linux/macOS or [ICODE]scripts\install.bat[/ICODE] on Windows.)[/I]
 
 [B][SIZE=4]Source Code & Downloads[/SIZE][/B]
 [LIST]
+[*][B]GitHub Releases (Latest Launcher Module [ICODE]v2.0.1[/ICODE] & Prebuilt Overlay):[/B] [URL]https://github.com/sungho-moon/mustang-linux/releases/tag/v2.0.1[/URL]
 [*][B]Prebuilt Full Image (4.27 GiB single file, direct download — Hugging Face):[/B] [URL]https://huggingface.co/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/mustang-debian13-full.tar.gz[/URL]
-[*][B]Launcher Module Zip (525 KB):[/B] [URL]https://huggingface.co/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/Mustang-Linux-Launcher-v2.0.zip[/URL]
 [*][B]Hugging Face Repository & SHA256SUMS:[/B] [URL]https://huggingface.co/datasets/baisatya/mustang-linux-images[/URL] ([ICODE]mustang-debian13-full.tar.gz[/ICODE] SHA-256: [ICODE]4bf9710f36608d5981dfc4bffbf418651b340ef245c1856a94d4de8a136693ac[/ICODE])
 [*][B]GitHub Repository (MIT License):[/B] [URL]https://github.com/sungho-moon/mustang-linux[/URL]
-[*][B]GitHub Releases (Module Zip & Prebuilt Overlay):[/B] [URL]https://github.com/sungho-moon/mustang-linux/releases/tag/v2.0[/URL]
 [/LIST]
 
 [B][SIZE=4]Safety & Compliance[/SIZE][/B]

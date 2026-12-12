@@ -1,6 +1,6 @@
 id=mustang_debian_launcher
 name=Mustang Linux (Debian 13 + Steam)
-version=v2.0
-versionCode=200
+version=v2.0.1
+versionCode=201
 author=vantshi
 description=Pixel 10 Pro XL (mustang) 一键部署并进入原生 Debian 13 + Phosh 120Hz + PowerVR Vulkan 1.4 + Steam (零刷机、无开机自启、OTA 自动同步本机 GPU 驱动)
