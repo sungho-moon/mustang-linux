@@ -3,8 +3,9 @@
 set +e
 BASE=/data/local/mustang-debian
 MNT=$BASE/mnt
+ACTION="${1:-reboot}"
 rm -f "$MNT/run/mustang-gui/return-android.fifo" 2>/dev/null || true
-echo "[1/3] Stopping Debian daemons & chroot processes $(date)"
+echo "[1/3] Stopping Debian daemons & chroot processes (action=$ACTION) $(date)"
 
 # Persist current non-zero backlight before tearing down Phosh
 _cur_bl=$(tr -dc '0-9' < /sys/class/backlight/panel0-backlight/brightness 2>/dev/null)
@@ -16,35 +17,36 @@ fi
 touch "$MNT/run/mustang-gui/phoc-stop" 2>/dev/null || true
 # Kill volumed + pactl subscribe BEFORE stopping PipeWire/WirePlumber so sink teardown
 # events can never overwrite /var/lib/mustang-volume.state with 1.00.
-for pat in "[m]ustang-haptics-bridge" "[m]ustang-pinyind" "[m]ustang-powerkeyd-chroot" "[m]ustang-brightnessd" "[m]ustang-oled-blankd" "[m]ustang-edge-gestured" "[m]ustang-mm-bridge" "[m]ustang-volumed" "[m]ustang-wifi-autoconnect" "[p]actl subscribe" "[s]team-arm-osk-toggle"; do
-    for p in $(pgrep -f "$pat" 2>/dev/null); do
-        kill -9 "$p" 2>/dev/null || true
-    done
-done
-for pid in $(ps -ef | awk '/mustang-phoc-session/ && !/awk/ {print $2}'); do
-    kill -9 "$pid" 2>/dev/null || true
-done
+pkill -9 -f 'mustang-(haptics-bridge|pinyind|powerkeyd-chroot|brightnessd|oled-blankd|edge-gestured|mm-bridge|volumed|wifi-autoconnect|gameboostd|session-bridge|phoc-session)|pactl subscribe|steam-arm-osk-toggle' 2>/dev/null || true
 pkill -9 -x phoc 2>/dev/null || true
-for proc in ananicy-cpp phosh phosh-osk-stub squeekboard feedbackd pipewire-pulse wireplumber pipewire mustang-aoc-aud mustang-aoc-mic NetworkManager wpa_supplicant polkitd upowerd xdg-desktop-portal xdg-desktop-portal-gtk fusermount3 fuse-overlayfs Xwayland openbox onboard systemd-udevd; do
-    pkill -x "$proc" 2>/dev/null || true
+for proc in ananicy-cpp phosh phosh-osk-stub phosh-osk-stub- squeekboard feedbackd pipewire-pulse wireplumber pipewire mustang-aoc-aud mustang-aoc-mic NetworkManager wpa_supplicant polkitd upowerd xdg-desktop-portal xdg-desktop-portal-gtk fusermount3 fuse-overlayfs Xwayland openbox onboard systemd-udevd; do
+    pkill -9 -x "$proc" 2>/dev/null || true
 done
 
-# Sweep any remaining processes (e.g. APM containers, Java, Chromium) still rooted inside $MNT
+# Sweep any remaining processes rooted inside $MNT in a single pass (~0.2s vs 44s per-PID readlink)
 for sig in TERM KILL; do
-    FOUND=0
-    for r in /proc/[0-9]*/root; do
-        target=$(readlink "$r" 2>/dev/null || true)
-        case "$target" in
-            "$MNT"|"$MNT"/*)
-                pid="${r#/proc/}"
-                pid="${pid%/root}"
-                [ "$pid" != "$$" ] && kill "-$sig" "$pid" 2>/dev/null && FOUND=1
-                ;;
-        esac
-    done
-    [ "$FOUND" = "1" ] && sleep 0.4
+    PIDS=$(ls -ld /proc/[0-9]*/root 2>/dev/null | awk -v m="$MNT" -v me="$$" '{
+        for (i=1; i<=NF; i++) {
+            if ($i == "->" && i < NF) {
+                tgt = $(i+1)
+                if (tgt == m || substr(tgt, 1, length(m)+1) == m "/") {
+                    for (j=1; j<i; j++) {
+                        if (substr($j, 1, 6) == "/proc/") {
+                            split($j, a, "/")
+                            if (a[3] != me) print a[3]
+                            break
+                        }
+                    }
+                }
+                break
+            }
+        }
+    }')
+    [ -n "$PIDS" ] || break
+    kill "-$sig" $PIDS 2>/dev/null || true
+    [ "$sig" = "TERM" ] && sleep 0.3
 done
-sleep 0.3
+sleep 0.2
 
 echo "[2/3] Syncing & cleanly unmounting FUSE + debian-arm64.ext4"
 sync
@@ -54,7 +56,6 @@ done
 for mp in "$MNT/etc/resolv.conf" "$MNT/dev/shm" "$MNT/dev/pts" "$MNT/dev" "$MNT/proc" "$MNT/sys" "$MNT/run" "$MNT/tmp"; do
     mountpoint -q "$mp" 2>/dev/null && umount -l "$mp" 2>/dev/null || true
 done
-sync
 if mountpoint -q "$MNT"; then
     umount "$MNT" 2>/dev/null || {
         mount -o remount,ro "$MNT" 2>/dev/null || true
@@ -63,8 +64,23 @@ if mountpoint -q "$MNT"; then
 fi
 sync
 
-echo "[3/3] Rebooting cleanly back to MosaicOS $(date)"
-sync
-setprop sys.powerctl reboot 2>/dev/null || true
-sleep 2
-/system/bin/reboot 2>/dev/null || true
+# Resume/terminate frozen Android daemons so init shutdown does not stall for 6s on T-state tasks
+for _fproc in pixel-control encored system_server; do
+    _fpids=$(pidof "$_fproc" 2>/dev/null || true)
+    if [ -n "$_fpids" ]; then
+        kill -CONT $_fpids 2>/dev/null || true
+        [ "$_fproc" != "system_server" ] && kill -9 $_fpids 2>/dev/null || true
+    fi
+done
+
+if [ "$ACTION" = "poweroff" ]; then
+    echo "[3/3] Powering off cleanly $(date)"
+    setprop sys.powerctl shutdown,userrequested 2>/dev/null || true
+    sleep 2
+    /system/bin/reboot -p 2>/dev/null || true
+else
+    echo "[3/3] Rebooting cleanly back to Android $(date)"
+    setprop sys.powerctl reboot,userrequested 2>/dev/null || true
+    sleep 2
+    /system/bin/reboot 2>/dev/null || true
+fi

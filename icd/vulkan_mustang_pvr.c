@@ -333,34 +333,37 @@ static int g_sync_submit = -1;
 static int g_sync_dmabuf = -1;
 static int g_contig_export = -1;
 
+struct pvr_dma_heap_alloc {
+    uint64_t len;
+    uint32_t fd;
+    uint32_t fd_flags;
+    uint64_t heap_flags;
+};
+#define PVR_DMA_HEAP_IOCTL_ALLOC 0xC0184800UL
+
 static int contig_export_enabled(void) {
     if (g_contig_export < 0) {
-        const char *e = getenv("PVR_ICD_CONTIG_EXPORT");
-        g_contig_export = (e && e[0] == '1' && e[1] == '\0') ? 1 : 0;
+        const char *e = getenv("PVR_ICD_DMA_EXPORT");
+        g_contig_export = (e && e[0] == '0' && e[1] == '\0') ? 0 : 1;
     }
     return g_contig_export;
 }
 
 static int alloc_vs_drm_contig_dmabuf(VkDeviceSize size, VkDeviceSize *out_size) {
-    int drm_fd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
-    if (drm_fd < 0) return -1;
-    struct pvr_drm_mode_create_dumb cd = {0};
-    cd.width = 1024;
-    cd.bpp = 32; /* pitch = 4096 bytes per row */
-    cd.height = (uint32_t)((size + 4095ULL) / 4096ULL);
-    if (cd.height == 0) cd.height = 1;
-    if (ioctl(drm_fd, PVR_DRM_IOCTL_MODE_CREATE_DUMB, &cd) != 0) {
-        close(drm_fd);
-        return -1;
-    }
-    struct pvr_drm_prime_handle ph = { cd.handle, O_RDWR | O_CLOEXEC, -1 };
-    int pr = ioctl(drm_fd, PVR_DRM_IOCTL_PRIME_HANDLE_TO_FD, &ph);
-    struct pvr_drm_mode_destroy_dumb dd = { cd.handle };
-    ioctl(drm_fd, PVR_DRM_IOCTL_MODE_DESTROY_DUMB, &dd);
-    close(drm_fd);
-    if (pr != 0 || ph.fd < 0) return -1;
-    if (out_size) *out_size = (VkDeviceSize)cd.size;
-    return ph.fd;
+    int hfd = open("/dev/dma_heap/system-uncached", O_RDONLY | O_CLOEXEC);
+    if (hfd < 0) hfd = open("/dev/dma_heap/system-uncached", O_RDWR | O_CLOEXEC);
+    if (hfd < 0) hfd = open("/dev/dma_heap/system", O_RDONLY | O_CLOEXEC);
+    if (hfd < 0) hfd = open("/dev/dma_heap/system", O_RDWR | O_CLOEXEC);
+    if (hfd < 0) return -1;
+    struct pvr_dma_heap_alloc req = {0};
+    req.len = ((uint64_t)size + 4095ULL) & ~4095ULL;
+    if (req.len == 0) req.len = 4096ULL;
+    req.fd_flags = O_RDWR | O_CLOEXEC;
+    int r = ioctl(hfd, PVR_DMA_HEAP_IOCTL_ALLOC, &req);
+    close(hfd);
+    if (r != 0) return -1;
+    if (out_size) *out_size = (VkDeviceSize)req.len;
+    return (int)req.fd;
 }
 
 static int ext_mem_get_fd(VkDeviceMemory mem) {
@@ -369,7 +372,7 @@ static int ext_mem_get_fd(VkDeviceMemory mem) {
     pthread_mutex_lock(&g_ext_img_lock);
     for (int i = 0; i < EXT_IMG_MAX; i++) {
         if (g_ext_mems[i].mem == mem && g_ext_mems[i].fd >= 0) {
-            fd = dup(g_ext_mems[i].fd);
+            fd = fcntl(g_ext_mems[i].fd, F_DUPFD_CLOEXEC, 0);
             break;
         }
     }
@@ -644,7 +647,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL icd_AllocateMemory(
         VkDeviceSize csz = 0;
         int cfd = alloc_vs_drm_contig_dmabuf(pAllocateInfo->allocationSize, &csz);
         if (cfd >= 0) {
-            int keep_fd = dup(cfd);
+            int keep_fd = fcntl(cfd, F_DUPFD_CLOEXEC, 0);
             VkMemoryDedicatedAllocateInfo ded_copy = {0};
             VkImportMemoryFdInfoKHR imp = {0};
             imp.sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR;
@@ -662,8 +665,6 @@ static VKAPI_ATTR VkResult VKAPI_CALL icd_AllocateMemory(
             if (cr == VK_SUCCESS && pMemory && *pMemory) {
                 ext_mem_add(*pMemory, keep_fd);
                 bcn_on_allocate_memory(device, &cai, *pMemory);
-                fprintf(stderr, "[pvr_icd] contig_export OK size=%llu fd=%d mem=%p\n",
-                        (unsigned long long)cai.allocationSize, keep_fd, (void *)*pMemory);
                 return VK_SUCCESS;
             }
             fprintf(stderr, "[pvr_icd] contig_export import failed r=%d size=%llu type=%u, falling back\n",
@@ -678,7 +679,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL icd_AllocateMemory(
         off_t fsz = lseek(import_fd, 0, SEEK_END);
         if (fsz > 0 && (VkDeviceSize)fsz > ai.allocationSize)
             ai.allocationSize = (VkDeviceSize)fsz;
-        if (sync_dmabuf_enabled() || contig_export_enabled()) dup_fd = dup(import_fd);
+        dup_fd = fcntl(import_fd, F_DUPFD_CLOEXEC, 0);
     } else if (ai.allocationSize > 0) {
         ai.allocationSize = (ai.allocationSize + 4095ULL) & ~4095ULL;
     }

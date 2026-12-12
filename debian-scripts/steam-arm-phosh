@@ -145,7 +145,7 @@ patch_slr4_chroot() {
     _slr="${U_HOME}/.local/share/steam-arm/.local/share/Steam/steamapps/common/SteamLinuxRuntime_4-arm64/_v2-entry-point"
     [ -f "$_slr" ] || return 0
     [ -f "${_slr}.bak-orig" ] || cp -a "$_slr" "${_slr}.bak-orig" 2>/dev/null || true
-    if grep -q 'mustang-chroot-slr4-bypass-v14' "$_slr" 2>/dev/null; then
+    if grep -q 'mustang-chroot-slr4-bypass-v18' "$_slr" 2>/dev/null; then
         return 0
     fi
     [ -f "${_slr}.bak-orig" ] && cp -a "${_slr}.bak-orig" "$_slr" 2>/dev/null || true
@@ -154,7 +154,7 @@ import sys
 p = sys.argv[1]
 txt = open(p, "r", encoding="utf-8").read()
 anchor = 'set -- -- "$@"'
-patch = '''# mustang-chroot-slr4-bypass-v14: inside a chroot, Linux kernel rejects CLONE_NEWUSER (EPERM)
+patch = '''# mustang-chroot-slr4-bypass-v18: inside a chroot, Linux kernel rejects CLONE_NEWUSER (EPERM)
 # so pressure-vessel / srt-bwrap cannot create a container. Fall back to running Proton
 # directly on Debian 13 ARM64 host libraries with hardware PowerVR GPU acceleration:
 # - Default (all D3D8-D3D11/12 games): DXVK/vkd3d via BC1-BC7 + async-XShm ICD (tilerMode/DB/GPL off) + FEX tuning
@@ -164,8 +164,18 @@ patch = '''# mustang-chroot-slr4-bypass-v14: inside a chroot, Linux kernel rejec
 # - OpenGL / opt-out (PROTON_USE_WINED3D=1): PowerVR Zink OpenGL 4.6
 if ! unshare -U /bin/true >/dev/null 2>&1; then
     unset LIBGL_ALWAYS_SOFTWARE
+    if [ -r /usr/local/lib/libsysvipc_shim.so ]; then
+        case ":${LD_PRELOAD:-}:" in
+            *":/usr/local/lib/libsysvipc_shim.so:"*) ;;
+            *) export LD_PRELOAD="/usr/local/lib/libsysvipc_shim.so${LD_PRELOAD:+:${LD_PRELOAD}}" ;;
+        esac
+    fi
     export PROTON_USE_WINED3D="${PROTON_USE_WINED3D:-0}"
-    export DXVK_CONFIG="${DXVK_CONFIG:-dxvk.tilerMode = False; dxvk.enableDescriptorBuffer = False; dxvk.enableGraphicsPipelineLibrary = False; d3d11.exposeDriverCommandLists = False; d3d11.samplerAnisotropy = 0; d3d11.samplerLodBias = 0.5; dxvk.maxMemoryBudget = 3072}"
+    unset VK_INSTANCE_LAYERS
+    export ENABLE_VK_LAYER_VALVE_steam_overlay_1=0
+    export DISABLE_VK_LAYER_VALVE_steam_overlay_1=1
+    export DISABLE_VK_LAYER_VALVE_steam_fossilize_1=1
+    export DXVK_CONFIG="${DXVK_CONFIG:-dxvk.tilerMode = False; dxvk.enableDescriptorBuffer = False; dxvk.enableGraphicsPipelineLibrary = True; d3d11.exposeDriverCommandLists = False; d3d11.samplerAnisotropy = 0; d3d11.samplerLodBias = 0.5; dxvk.maxMemoryBudget = 3072}"
     export FEX_HALFBARRIERTSOENABLED="${FEX_HALFBARRIERTSOENABLED:-1}"
     export FEX_X87REDUCEDPRECISION="${FEX_X87REDUCEDPRECISION:-1}"
     export FEX_MULTIBLOCK="${FEX_MULTIBLOCK:-1}"
@@ -223,7 +233,7 @@ if ! unshare -U /bin/true >/dev/null 2>&1; then
 fi
 
 '''
-if anchor in txt and "mustang-chroot-slr4-bypass-v14" not in txt:
+if anchor in txt and "mustang-chroot-slr4-bypass-v18" not in txt:
     txt = txt.replace(anchor, patch + anchor, 1)
     open(p, "w", encoding="utf-8").write(txt)
 PY
@@ -306,6 +316,7 @@ if [ -r "$XW_PID_FILE" ] && [ -r "$DISP_FILE" ]; then
             XDG_RUNTIME_DIR="$U_RUN" DBUS_SESSION_BUS_ADDRESS="unix:path=${U_RUN}/bus" \
             PULSE_SERVER="unix:${U_RUN}/pulse/native" \
             DISPLAY="$OLD_DISP" WAYLAND_DISPLAY=wayland-0 \
+            LD_PRELOAD=/usr/local/lib/libsysvipc_shim.so \
             LIBGL_ALWAYS_SOFTWARE=1 \
             MESA_SHADER_CACHE_DIR="${U_HOME}/.cache/mesa_shader_cache_db" \
             MESA_SHADER_CACHE_MAX_SIZE=1G \
@@ -354,7 +365,7 @@ DISP=":${DISP_NUM}"
 
 # Launch scoped Xwayland with PowerVR Zink GLAMOR so Steam/CEF gets DRI3 + GLX
 env -i PATH="$PATH" HOME=/root XDG_RUNTIME_DIR="$GUI_RUN" WAYLAND_DISPLAY=wayland-0 \
-    MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink PVR_ICD_SYNC_SUBMIT=0 \
+    LD_PRELOAD=/usr/local/lib/libsysvipc_shim.so MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink PVR_ICD_SYNC_SUBMIT=0 \
     MESA_SHADER_CACHE_DIR=/root/.cache/mesa_shader_cache_db MESA_SHADER_CACHE_MAX_SIZE=1G \
     /usr/bin/Xwayland "$DISP" -ac -noreset >"$XW_LOG" 2>&1 &
 XW_PID=$!
@@ -400,6 +411,7 @@ start_onboard_and_toggle
     PULSE_SERVER="unix:${U_RUN}/pulse/native" \
     DISPLAY="$DISP" WAYLAND_DISPLAY=wayland-0 \
     XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=Phosh:GNOME \
+    LD_PRELOAD=/usr/local/lib/libsysvipc_shim.so \
     LIBGL_ALWAYS_SOFTWARE=1 \
     MESA_SHADER_CACHE_DIR="${U_HOME}/.cache/mesa_shader_cache_db" \
     MESA_SHADER_CACHE_MAX_SIZE=1G \

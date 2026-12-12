@@ -1,0 +1,8 @@
+#!/bin/sh
+FIFO=/run/mustang-gui/return-android.fifo
+if [ -p "$FIFO" ]; then
+    printf 'return\n' > "$FIFO"
+else
+    echo "return-android FIFO not found" >&2
+    exit 1
+fi

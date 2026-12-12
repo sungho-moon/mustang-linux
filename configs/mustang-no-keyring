@@ -1,0 +1,4 @@
+# Disable GNOME Keyring prompt in passwordless chroot sessions
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --password-store=basic"
+# Enable Wayland text-input-v3 IME for phosh-osk-stub Chinese Pinyin
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --enable-wayland-ime --wayland-text-input-version=3"

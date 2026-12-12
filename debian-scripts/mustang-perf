@@ -1,0 +1,44 @@
+#!/bin/sh
+# Mustang Linux performance profile switcher & live status viewer
+set -e
+PROFILE_FILE="/run/mustang-gui/perf-profile"
+STATE_FILE="/run/mustang-gui/perf-state.json"
+
+usage() {
+    cat <<'EOF'
+Usage: mustang-perf [status|auto|game|balanced|powersave]
+  status     Show live DVFS state, GPU load, thermals, and detected games
+  auto       Automatic desktop/game adaptive scheduling (default)
+  game       Force GAME performance mode (thermal-aware)
+  balanced   Force DESKTOP balanced mode (ignore game auto-detection)
+  powersave  Force low-power mode (minimum clocks & efficiency CPU cap)
+EOF
+}
+
+cmd="${1:-status}"
+case "$cmd" in
+    status)
+        if [ -r "$STATE_FILE" ]; then
+            cat "$STATE_FILE"
+        else
+            echo "powerkeyd v11 state file not found ($STATE_FILE)"
+            exit 1
+        fi
+        ;;
+    auto|game|balanced|powersave)
+        mkdir -p /run/mustang-gui
+        printf '%s\n' "$cmd" > "${PROFILE_FILE}.tmp"
+        mv -f "${PROFILE_FILE}.tmp" "$PROFILE_FILE"
+        pkill -USR2 -f "mustang-powerkeyd-chroot\.py" 2>/dev/null || true
+        sleep 0.15
+        echo "Profile set to: $cmd"
+        [ -r "$STATE_FILE" ] && cat "$STATE_FILE" || true
+        ;;
+    -h|--help|help)
+        usage
+        ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac

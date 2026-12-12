@@ -17,3 +17,26 @@ phosh-connectivity-info {
   margin: 0;
   padding: 0;
 }
+
+/* mustang-osk-sizing */
+pos-input-surface {
+  padding-bottom: 44px;
+}
+pos-osk-widget {
+  min-height: 280px;
+  font-size: 20px;
+}
+pos-key {
+  border-radius: 8px;
+  margin: 3px 2px;
+}
+pos-completion-bar {
+  min-height: 48px;
+  padding: 2px 4px;
+}
+pos-completion-bar button {
+  padding-left: 3px;
+  padding-right: 3px;
+  min-width: 0;
+  font-size: 16px;
+}

@@ -367,14 +367,19 @@ struct dma_heap_allocation_data {
 #define DMA_HEAP_IOC_MAGIC 'H'
 #define DMA_HEAP_IOCTL_ALLOC _IOWR(DMA_HEAP_IOC_MAGIC, 0x0, struct dma_heap_allocation_data)
 
-static int alloc_dmabuf(size_t size) {
+static int alloc_dmabuf(size_t size, int cached) {
     /* Android ueventd sets /dev/dma_heap/system* to 0444; DMA_HEAP_IOCTL_ALLOC works with O_RDONLY */
-    int hfd = open("/dev/dma_heap/system-uncached", O_RDONLY | O_CLOEXEC);
+    int hfd = -1;
+    if (cached) {
+        hfd = open("/dev/dma_heap/system", O_RDONLY | O_CLOEXEC);
+        if (hfd < 0) hfd = open("/dev/dma_heap/system", O_RDWR | O_CLOEXEC);
+    }
+    if (hfd < 0) hfd = open("/dev/dma_heap/system-uncached", O_RDONLY | O_CLOEXEC);
     if (hfd < 0) hfd = open("/dev/dma_heap/system-uncached", O_RDWR | O_CLOEXEC);
     if (hfd < 0) hfd = open("/dev/dma_heap/system", O_RDONLY | O_CLOEXEC);
     if (hfd < 0) hfd = open("/dev/dma_heap/system", O_RDWR | O_CLOEXEC);
     if (hfd < 0) {
-        fprintf(stderr, "[pvr_wsi] open /dev/dma_heap/system-uncached failed: %s\n", strerror(errno));
+        fprintf(stderr, "[pvr_wsi] open /dev/dma_heap/system* failed: %s\n", strerror(errno));
         return -1;
     }
     struct dma_heap_allocation_data req;
@@ -1189,7 +1194,7 @@ VKAPI_ATTR VkResult VKAPI_CALL wsi_CreateSwapchainKHR(
 
     for (uint32_t i = 0; i < sc->image_count; i++) {
         wsi_image_t *img = &sc->images[i];
-        img->dmabuf_fd = alloc_dmabuf(img_size);
+        img->dmabuf_fd = alloc_dmabuf(img_size, (is_x11 && !sc->use_dri3) ? 1 : 0);
         if (img->dmabuf_fd < 0) goto fail;
 
         VkSubresourceLayout plane = {0};

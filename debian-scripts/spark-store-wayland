@@ -1,0 +1,16 @@
+#!/bin/sh
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/root
+export LANG=zh_CN.UTF-8
+export ELECTRON_OZONE_PLATFORM_HINT=wayland
+export MESA_LOADER_DRIVER_OVERRIDE=zink
+export GALLIUM_DRIVER=zink
+export PVR_ICD_SYNC_SUBMIT=0
+export MESA_SHADER_CACHE_DIR=/root/.cache/mesa_shader_cache_db
+export LD_PRELOAD="/usr/local/lib/libno_gbm.so${LD_PRELOAD:+:$LD_PRELOAD}"
+exec /usr/bin/taskset -c 2-7 /opt/spark-store/bin/spark-store \
+    --no-sandbox --ozone-platform=wayland --enable-features=UseOzonePlatform \
+    --enable-wayland-ime \
+    --wayland-text-input-version=3 --disable-vulkan --use-gl=angle --use-angle=gles-egl \
+    --ignore-gpu-blocklist --enable-gpu-rasterization --disable-gpu-sandbox \
+    --password-store=basic "$@"

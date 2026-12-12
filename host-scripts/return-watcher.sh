@@ -11,8 +11,12 @@ chmod 666 "$FIFO"
 while true; do
     if read -r cmd < "$FIFO"; then
         case "$cmd" in
-            return*)
-                /data/local/mustang-debian/return-android.sh > /data/local/mustang-debian/return.log 2>&1
+            return*|reboot*)
+                /data/local/mustang-debian/return-android.sh reboot > /data/local/mustang-debian/return.log 2>&1
+                exit 0
+                ;;
+            poweroff*|shutdown*)
+                /data/local/mustang-debian/return-android.sh poweroff > /data/local/mustang-debian/return.log 2>&1
                 exit 0
                 ;;
         esac

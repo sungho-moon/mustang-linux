@@ -33,10 +33,10 @@ while [ ! -e "$STOP_FLAG" ]; do
     [ -e "$STOP_FLAG" ] && break
     echo "mustang-phoc-session: phoc exited unexpectedly at $(date), respawning in 1s..." >&2
 
-    for p in phosh phosh-osk-stub feedbackd pipewire-pulse wireplumber pipewire gnome-keyring-daemon xdg-desktop-portal xdg-desktop-portal-gtk Xwayland openbox onboard; do
+    for p in phosh phosh-osk-stub phosh-osk-stub- feedbackd pipewire-pulse wireplumber pipewire gnome-keyring-daemon xdg-desktop-portal xdg-desktop-portal-gtk Xwayland openbox onboard; do
         pkill -x "$p" 2>/dev/null || true
     done
-    for pid in $(ps -ef | awk '/mustang-(volumed|oled-blankd|brightnessd|edge-gestured)|pactl subscribe|steam-arm-phosh|steam-arm-osk-toggle/ && !/awk|mustang-phoc-session/ {print $2}'); do
+    for pid in $(ps -ef | awk '/mustang-(volumed|oled-blankd|brightnessd|edge-gestured|session-bridge)|pactl subscribe|steam-arm-phosh|steam-arm-osk-toggle/ && !/awk|mustang-phoc-session/ {print $2}'); do
         kill -9 "$pid" 2>/dev/null || true
     done
     for _s in /run/user/1000/wayland-0 /run/user/1000/pipewire-0 /run/user/1000/pipewire-0-manager /run/user/1000/pulse/native; do

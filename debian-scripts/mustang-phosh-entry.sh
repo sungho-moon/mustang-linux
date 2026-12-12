@@ -23,7 +23,7 @@ gsettings set org.gnome.desktop.screensaver picture-uri 'file:///usr/share/backg
 gsettings set sm.puri.phosh favorites "[\"chromium.desktop\", \"org.gnome.Nautilus.desktop\", \"wechat.desktop\", \"foot.desktop\", \"org.gnome.Settings.desktop\", \"return-android.desktop\"]" 2>/dev/null || true
 gsettings set sm.puri.phosh.plugins quick-settings "['caffeine-quick-setting', 'night-light-quick-setting']" 2>/dev/null || true
 gsettings set sm.puri.phoc scale-to-fit true 2>/dev/null || true
-gsettings set sm.puri.phosh.osk completion-mode "['manual']" 2>/dev/null || true
+gsettings set sm.puri.phosh.osk completion-mode "['manual', 'hint']" 2>/dev/null || true
 gsettings set sm.puri.phosh.osk ignore-hw-keyboards true 2>/dev/null || true
 gsettings set sm.puri.phosh osk-unfold-delay 0.5 2>/dev/null || true
 gsettings set sm.puri.phosh.osk.Completers default 'pipe' 2>/dev/null || true
@@ -38,5 +38,7 @@ setsid /usr/bin/wireplumber </dev/null >/tmp/wireplumber.log 2>&1 &
 setsid /usr/bin/pipewire-pulse </dev/null >/tmp/pipewire-pulse.log 2>&1 &
 setsid /usr/local/bin/mustang-volumed.sh </dev/null >/tmp/volumed.log 2>&1 &
 setsid /usr/libexec/feedbackd </dev/null >/tmp/feedbackd.log 2>&1 &
-setsid /usr/bin/phosh-osk-stub </dev/null >/tmp/phosh-osk-stub.log 2>&1 &
+setsid env POS_DEBUG=force-completion MUSTANG_OSK_HEIGHT=276 MUSTANG_OSK_BOTTOM_CHIN=44 LD_PRELOAD="/usr/local/lib/libmustang_osk_tune.so${LD_PRELOAD:+:$LD_PRELOAD}" /usr/local/bin/phosh-osk-stub-tall </dev/null >/tmp/phosh-osk-stub.log 2>&1 &
+setsid /usr/local/bin/mustang-session-bridge.py </dev/null >/tmp/session-bridge.log 2>&1 &
+sleep 0.2
 exec /usr/libexec/phosh --unlocked

@@ -9,6 +9,8 @@ mkdir -p "$MESA_SHADER_CACHE_DIR" "/tmp/chromium-cache-${UID_NUM}"
 exec /usr/bin/taskset -c 2-7 /usr/bin/chromium \
     --no-sandbox \
     --ozone-platform=wayland \
+    --enable-wayland-ime \
+    --wayland-text-input-version=3 \
     --disable-vulkan \
     --use-gl=angle \
     --use-angle=gles-egl \

@@ -1,66 +1,75 @@
-# Mustang Linux — Google Pixel 10 Pro XL 原生 Debian 13 + PowerVR Vulkan 1.4 + Steam 游戏桌面
+# Mustang Linux v2.0 — Google Pixel 10 Pro XL 原生 Debian 13 + PowerVR Vulkan 1.4 + Steam 开箱即用桌面
 
-[English](README.md) | [简体中文](README.zh-CN.md) | [XDA 发布帖模板](docs/XDA_POST.md) | [底层技术架构](docs/ARCHITECTURE.md)
+[English](README.md) | [简体中文](README.zh-CN.md) | [XDA 发布帖](docs/XDA_POST.md) | [酷安发布帖](docs/COOLAPK_POST.md) | [底层架构](docs/ARCHITECTURE.md)
 
-在 **Google Pixel 10 Pro XL（代号 `mustang`，Tensor G5，PowerVR D-Series DXT-48-1536 MC1）** 上无损运行完整的 **Debian 13 (Trixie) ARM64** 桌面（**Phoc/Phosh 120Hz**）与 **Steam ARM64 + Proton + DXVK + FEX-Emu** PC 游戏环境——**零刷机、零分区修改、对主安卓系统 CPU/GPU 与系统分区零永久影响**。
+在 **Google Pixel 10 Pro XL（代号 `mustang`，Tensor G5，PowerVR D-Series DXT-48-1536 MC1）** 上无损运行完整的 **Debian 13 (Trixie) ARM64** 120Hz 桌面（**Phoc/Phosh**）与 **Steam ARM64 + Proton + DXVK + FEX-Emu** PC 游戏环境——**零刷机、零重编内核、零分区修改、对主安卓零永久影响，已实测完美适配 Android 17 与 Android 18 "Daifuku" Beta 1（官方 GKI 内核 6.12.92）**。
 
 ---
 
-## 核心特性
+## v2.0 核心特性
 
-- **100% 无损 Route 3 Chroot 架构**：
-  - 全部运行在 `/data/local/mustang-debian/debian-arm64.ext4` 镜像中；重启或执行 `return-android.sh` 回到主安卓后，CPU/GPU 调度器、`lmkd` 和系统服务完全恢复出厂状态。
-  - 进入 Debian 时自动清理 Android 后台用户态 App（`uid >= 10000`），保留全部硬件 HAL，可立刻腾出 **8 GB+ 可用物理内存**，避免内存/ZRAM 打满引发卡死。
-- **定制 PowerVR Vulkan 1.4 ICD 封装层（`libvulkan_mustang_pvr.so`）**：
-  - 通过 `libhybris` 将 Android Bionic 侧 `vulkan.powervr.so` 桥接到 Debian glibc。
-  - **双栈 WSI 呈像（`wayland_wsi.c`）**：Wayland 走零拷贝 DMA-BUF + `sync_file` 异步同步；X11 采用独立后台异步 `XShm` 呈像线程（`vkcube --wsi xcb 1280x720` 实测从 **59 FPS 提升至 267.8 FPS**）。
-  - **内置 BC1–BC7 软件解压层（`bcn_emu.c` + `bcdec.h`）**：解决 PowerVR 移动端 GPU 缺少硬件 BC 压缩纹理支持的问题，解锁 **DXVK（D3D8–D3D11）** 与 **vkd3d-proton（D3D12）**；包含 4KB Buffer 内存对齐修复、无锁解码、`VK_COMMAND_POOL_RESET_RELEASE_RESOURCES_BIT` 及 64 MB 空闲中转显存自动回收。
-- **Steam ARM64 + Proton + DXVK + FEX-Emu 开箱即用（`steam-arm-phosh`）**：
-  - 自动绕过 chroot 下 `SteamLinuxRuntime_4-arm64` 的 `CLONE_NEWUSER` 限制。
-  - 内置针对 PowerVR 闭源驱动调优的 `DXVK_CONFIG`（关闭触发辅助命令缓冲显存泄漏的 `tilerMode`，关闭 `DescriptorBuffer`/`GPL`，设置 3 GB 显存预算 `maxMemoryBudget = 3072`）。
-  - 内置 FEX-Emu 性能参数（`FEX_HALFBARRIERTSOENABLED=1`、`FEX_X87REDUCEDPRECISION=1`、`FEX_MULTIBLOCK=1`）。
-  - 注册 10 档额外 `xrandr` 游戏分辨率（含 `1366x768`、`1152x648`、`960x540`、`854x480`、`800x450` 及 Pixel 10 Pro XL 原生 ~2.44:1 无黑边超宽屏 `1800x738`、`1600x656`、`1440x590`、`1200x492`、`960x394`），不强锁分辨率。
-- **移动端桌面体验完善**：
-  - 全屏宽底部小白条/顶部控制中心手势守护（`mustang-edge-gestured.py`，带面板状态防误触）。
-  - 硬件亮度、音量、震动马达、AOC 音频/麦克风 FIFO 桥接、Wi-Fi/蜂窝路由与悬浮虚拟键盘。
+- **真正开箱即用：3 步手机端一键部署（`Mustang-Linux-Launcher-v2.0.zip`，仅 525 KB）**
+  - 刷入 KernelSU / ReSukiSU / APatch / Magisk 模块，将镜像包放入 `/sdcard/Download/`，在模块 **WebUI** 中选好容量（`32 / 48 / 64 GB` 稀疏镜像）点 **「一键部署」** 即可完成初始化并秒进桌面。
+  - **OTA 自动适配本机 GPU 驱动（`sync-android-vendor.sh`）**：按 `ro.build.fingerprint` 自动从用户**自己手机的 `/vendor`、`/system`、`/apex`** 提取 PowerVR 驱动与 Bionic 运行库——**100% 合规零闭源分发**，系统月度更新或大版本 OTA 升级后不再黑屏。
+  - **525 KB 增量热更新（`apply-overlay.sh`）**：后续所有自研驱动与脚本更新随模块包下发，下次进入 Debian 自动原子更新，无需重复下载数 GB 镜像。
+- **零重编内核通吃 Android 18 官方 GKI（6.12.92）**
+  - **`libforce_out0.so`**：使用 `/dev/dma_heap/system-uncached` 接管 DRM PRIME 导出，彻底修复 Android 18 `vs-drm` 6.12.92 缺少 `get_sg_table` 导致的 `-ENOSYS` 黑屏。
+  - **`libsysvipc_shim.so`**：纯用户态 System V IPC（`sem*` / `shm*`）兼容层，自动探测内核是否支持 `CONFIG_SYSVIPC`，无需刷第三方内核即可原生运行 Steam ARM64 与 Xwayland `XShm`。
+- **定制 PowerVR Vulkan 1.4 ICD（`libvulkan_mustang_pvr.so`）**
+  - 实测支持 PowerVR DDK `26.1@7036548`（**Vulkan 1.4.344**，Conformance `1.4.5.0`）。
+  - **缓存型 DMA-BUF 异步 XShm WSI**：`vkcube --wsi xcb` 实测从 v1.0 的 `267.8 FPS` 暴涨至 **1280×720 `501.9 FPS`（+87%）**、**1600×900 `461.2 FPS`**。
+  - **内置 BC1–BC7 软件纹理实时解压（`bcn_emu.c` + `bcdec.h`）**：补齐 PowerVR 硬件缺失的 PC 压缩纹理格式，原生解锁 **DXVK（D3D8–D3D11）** 与 **vkd3d-proton（D3D12）**。
+- **统一自适应调频、温控与游戏调度引擎（`powerkeyd` v11 + `mustang-perf`）**
+  - 合并为单一 5 状态机（`SLEEP` / `POWERSAVE` / `DESKTOP_IDLE` / `DESKTOP_BOOST` / `GAME`），支持 Steam `SteamAppId` + 模拟器 + 硬件 GPU 活跃占比多信号防抖判定。
+  - 温控三级平滑过渡（`COOL`/`WARM`/`HOT` + 监测 `gpu0/vote_manager/thermal_max_freq`）与 GPU/CPU 瓶颈感知：保持 DSU 原生 `powersave` 动态升降（待机 `115 MHz` → 大核爆发 `1516–2188 MHz`），复位 `vote_manager/soft_min_freq`（GPU 待机 `198 MHz`），游戏时压制后台 `steamwebhelper` 到小核、保护 `phoc`/`Xwayland` 在中核，息屏连同游戏一并冻结。
+  - 支持终端命令 `mustang-perf [status|auto|game|balanced|powersave]` 毫秒级切档。
+- **完善日常体验**
+  - **控制中心重启/关机可用 + 退出提速 226 倍**：内置 `org.gnome.SessionManager` 桥接（`mustang-session-bridge.py`），并将安全卸载退出耗时从 `44s` 压至 `0.19s`，彻底修复重启假黑砖。
+  - **高速中文拼音输入法与放大抬高触控键盘**：原生 C 客户端延迟仅 **`4.8–24 ms`**、过滤生僻字噪声、修复多字词 `...` 省略截断、按键放大 **+36%** 并抬离底部圆角 `110` 物理像素，全面开启 Chromium / Electron / QtWebEngine 的 Wayland `text-input-v3`。
+
+---
+
+## 3 步快速部署（全程手机端）
+
+> **前置条件**：已 Root（KernelSU / ReSukiSU / APatch / Magisk）的 Google Pixel 10 Pro XL（`mustang`），`/data` 至少剩余 12 GB 空间。
+
+1. **下载文件**：
+   - `Mustang-Linux-Launcher-v2.0.zip`（525 KB）：从 [GitHub Releases](../../releases) 或 [Hugging Face](https://huggingface.co/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/Mustang-Linux-Launcher-v2.0.zip) 下载；
+   - Full 开箱即用完整镜像 `mustang-debian13-full.tar.gz`（**4.27 GiB 单文件直下、免分卷、免登录**）：
+     - **全球直链（Hugging Face）**：https://huggingface.co/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/mustang-debian13-full.tar.gz
+     - **国内高速直链（hf-mirror）**：https://hf-mirror.com/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/mustang-debian13-full.tar.gz
+     - **SHA-256**：`4bf9710f36608d5981dfc4bffbf418651b340ef245c1856a94d4de8a136693ac`
+   - 将 `mustang-debian13-full.tar.gz` 放入手机 `/sdcard/Download/`。
+2. **刷入模块**：
+   - 在 KernelSU / ReSukiSU / Magisk 中刷入 `Mustang-Linux-Launcher-v2.0.zip` 并重启一次。
+3. **WebUI 一键部署并进入**：
+   - 打开模块的 **WebUI** → 选择虚拟磁盘容量（推荐日常 `32 GB`、Steam 游戏 `48 GB`）→ 点击 **「一键部署 / 解压镜像」**；
+   - 等待 1–3 分钟部署完成，点击 **「一键进入 Debian 13」** 即可体验！
+
+### 电脑端一条命令部署（USB ADB）
+```bash
+# Linux / macOS
+./scripts/install.sh 48 /path/to/mustang-debian13-full.tar.gz
+
+# Windows
+scripts\install.bat 48 C:\path\to\mustang-debian13-full.tar.gz
+```
+
+---
 
 ## 目录结构
 
-- `icd/`：定制 PowerVR Vulkan ICD 源码与编译脚本（`vulkan_mustang_pvr.c`、`wayland_wsi.c`、`bcn_emu.c`、`bcdec.h`、`mustang_powervr.json`、`build.sh`）。
-- `host-scripts/`：Android 侧启动与安全退出脚本（部署到 `/data/local/mustang-debian/`）。
-- `debian-scripts/`：Debian 侧桌面守护进程与 Steam 启动器（部署到 `/usr/local/bin/`）。
-- `configs/`：Phoc、Zink、Openbox、PipeWire AOC、udev、Ananicy 参考配置。
-- `docs/`：技术架构文档与 XDA Developers 发布帖模板。
+- `icd/`：PowerVR Vulkan 1.4 ICD 封装源码与编译脚本。
+- `shims/`：原生 C 底层兼容层（`force_out0.c`、`sysvipc_shim.c`、`mustang_osk_tune.c`、`mustang-pinyin-completer.c`）。
+- `host-scripts/`：Android 侧启动、安全卸载、本机驱动提取、热更新与一键部署脚本。
+- `debian-scripts/`：Debian 侧统一调频调度引擎（`powerkeyd` v11）、`mustang-perf`、会话桥接、拼音服务、Steam v18 启动器等。
+- `ksu-module/`：KernelSU / Magisk 一键安装与启动模块完整源码（含 WebUI）。
+- `scripts/`：发布包构建脚本（`build-release-bundle.sh`）、只读流式脱敏母版导出脚本（`pack-golden-image.sh`）及 PC 安装脚本。
 
-## 快速部署（使用 Release 预编译包）
+---
 
-> **前置条件**：已 Root（KernelSU / ReSukiSU / Magisk）的 Google Pixel 10 Pro XL（`mustang`），并在 `/data/local/mustang-debian/debian-arm64.ext4` 准备好 Debian 13 ARM64 镜像且已从本机 `/vendor` 挂载驱动目录。
+## 安全、合规与开源协议
 
-1. 从 **GitHub Releases** 下载 `mustang-linux-prebuilt-v1.0.tar.gz` 与 `SHA256SUMS.txt` 并校验：
-   ```bash
-   sha256sum -c SHA256SUMS.txt
-   ```
-2. 按目录部署到设备：
-   - `host-scripts/*` → `/data/local/mustang-debian/`（`chmod 755`）
-   - `prebuilt/libvulkan_mustang_pvr.so` → Debian 内 `/opt/mustang-android/hybris/icd/`（`chmod 755`）
-   - `prebuilt/libhybris-common.so.1` → Debian 内 `/opt/mustang-android/hybris/lib/`
-   - `prebuilt/q.so` → Debian 内 `/opt/mustang-android/hybris/lib/libhybris/linker/`
-   - `icd/mustang_powervr.json` → Debian 内 `/usr/share/vulkan/icd.d/`
-   - `debian-scripts/*` → Debian 内 `/usr/local/bin/`（`chmod 755`）
-3. 在 Android root shell 中启动 Debian：
-   ```bash
-   su -c '/data/local/mustang-debian/enter-debian.sh &'
-   ```
-4. 在 Phosh 中启动 Steam Desktop；如需对个别老游戏回退 WineD3D Zink OpenGL，在 Steam 游戏启动选项中填写：
-   ```text
-   PROTON_USE_WINED3D=1 %command%
-   ```
-
-## 安全与免责声明
-
-- **本仓库与预编译包不包含任何 Google / Android / Imagination 闭源固件或 vendor 二进制文件**。
-- 切勿在 Linux chroot 内直接执行 `reboot`，请始终通过 `return-android.sh` 安全卸载 ext4 镜像后再重启回安卓。
-
-## 开源协议
-
-本项目采用 **MIT License**，详见 [LICENSE](LICENSE) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+- **零闭源分发**：本仓库与所有预编译包均不包含任何 Google / Android / Imagination 闭源固件或 `/vendor` 二进制文件，全部由 `sync-android-vendor.sh` 在用户设备本地提取。
+- **返回安卓方式**：点击控制中心重启/关机、桌面「返回 Android」图标，或长按 **电源键 + 音量下 3 秒**（切勿强制断电或绕过安全卸载脚本直接硬重启）。
+- 本项目采用 **MIT License**，详见 [LICENSE](LICENSE) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。

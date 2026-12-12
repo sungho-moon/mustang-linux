@@ -1,65 +1,53 @@
-# XDA Developers Release Post (Ready to Paste)
+# XDA Developers Release Post (v2.0 — Ready to Paste)
 
 > **Suggested Forum**: Google Pixel 10 Pro XL → Development / Guides, News, & Discussion  
-> **Suggested Title**: `[DEV][TOOL][mustang] Native Debian 13 (Phosh 120Hz) + Hardware PowerVR Vulkan 1.4 ICD (BC1-BC7 SW Decode) + Steam ARM64/DXVK/FEX Gaming — Zero Flashing!`
+> **Suggested Title**: `[DEV][TOOL][mustang][v2.0] Out-of-the-Box Native Debian 13 (Phosh 120Hz) + PowerVR Vulkan 1.4 ICD (501 FPS XShm, BC1-BC7) + Steam/DXVK/FEX — Android 17 & 18 Stock GKI Ready!`
 
 ---
 
 ### Post Body (Copy & Paste into XDA Editor)
 
 ```text
-[SIZE=6][B]Mustang Linux — Native Debian 13 (Trixie) + Hardware PowerVR Vulkan 1.4 + Steam/DXVK/FEX Gaming on Google Pixel 10 Pro XL[/B][/SIZE]
+[SIZE=6][B]Mustang Linux v2.0 — Out-of-the-Box Native Debian 13 (Phosh 120Hz) + Hardware PowerVR Vulkan 1.4 + Steam/DXVK/FEX on Pixel 10 Pro XL[/B][/SIZE]
 
-[B]Zero flashing. Zero partition edits. Zero permanent impact on stock Android.[/B]
+[B]Zero kernel flashing. Zero partition edits. Zero permanent impact on Android. Tested on Android 17 AND Android 18 "Daifuku" Beta 1 (Stock GKI Kernel 6.12.92).[/B]
 
-This project brings a hardware-accelerated [B]Debian 13 (Trixie) ARM64[/B] desktop ([B]Phoc/Phosh @ 120Hz[/B]) and [B]Steam ARM64 + Proton + DXVK + FEX-Emu[/B] PC gaming stack to the [B]Google Pixel 10 Pro XL (mustang, Tensor G5, PowerVR D-Series DXT-48-1536 MC1)[/B] using a non-destructive Route 3 chroot and a custom open-source Vulkan 1.4 ICD wrapper.
-
-[B][SIZE=4]Key Features[/SIZE][/B]
+[B][SIZE=4]What's New in v2.0[/SIZE][/B]
 [LIST]
-[*][B]100% Non-Destructive:[/B] Runs out of an ext4 image ([ICODE]/data/local/mustang-debian/debian-arm64.ext4[/ICODE]). Rebooting or running [ICODE]return-android.sh[/ICODE] restores stock Android CPU/GPU governors, [ICODE]lmkd[/ICODE], and services completely untouched.
-[*][B]Hardware PowerVR Vulkan 1.4 ICD ([ICODE]libvulkan_mustang_pvr.so[/ICODE]):[/B]
+[*][B]3-Step Out-of-the-Box Installer Module ([ICODE]Mustang-Linux-Launcher-v2.0.zip[/ICODE], 525 KB):[/B] Flash in KernelSU/ReSukiSU/APatch/Magisk, place the rootfs archive in [ICODE]/sdcard/Download/[/ICODE], open the module's [B]WebUI[/B], pick disk size (32/48/64 GB sparse ext4), and tap [B]Deploy[/B].
+[*][B]Automatic OTA Driver Sync ([ICODE]sync-android-vendor.sh[/ICODE]):[/B] Extracts PowerVR & Bionic libs directly from [I]your own phone[/I] whenever [ICODE]ro.build.fingerprint[/ICODE] changes — [B]100% legal (zero proprietary blobs distributed)[/B] and automatically survives monthly OTAs & major Android upgrades!
+[*][B]525 KB Hot-Update Overlay:[/B] Future ICD/daemon fixes ship inside the small module zip and atomically update your Debian image on next entry.
+[*][B]Full Android 18 Stock GKI (6.12.92) Support — No Custom Kernel Needed:[/B]
   [LIST]
-  [*]Bridges Android's Bionic [ICODE]vulkan.powervr.so[/ICODE] into Debian glibc via [ICODE]libhybris[/ICODE].
-  [*][B]Custom Wayland + Async X11 WSI:[/B] Zero-copy DMA-BUF + [ICODE]sync_file[/ICODE] on Wayland, plus a dedicated async X11 XShm present worker thread ([ICODE]vkcube --wsi xcb 1280x720[/ICODE]: [B]59 FPS → 267.8 FPS[/B]).
-  [*][B]Built-in BC1–BC7 Software Decompression ([ICODE]bcdec.h[/ICODE]):[/B] PowerVR mobile GPUs lack hardware BCn texture compression. Our ICD intercepts and decodes BC1–BC7 lock-free on the fly, unlocking [B]DXVK (D3D8–D3D11)[/B] and [B]vkd3d-proton (D3D12)[/B] natively on PowerVR!
-  [*]Fixes PowerVR's 4KB buffer alignment mismatch for DXVK global buffers and caps idle staging slabs at 64 MB.
+  [*][ICODE]libforce_out0.so[/ICODE]: Backs DRM PRIME exports with [ICODE]/dev/dma_heap/system-uncached[/ICODE], fixing Android 18 [ICODE]vs-drm[/ICODE] 6.12.92 [ICODE]-ENOSYS[/ICODE] black screens.
+  [*][ICODE]libsysvipc_shim.so[/ICODE]: Pure-userspace SysV IPC ([ICODE]sem*[/ICODE]/[ICODE]shm*[/ICODE]) shim with auto-probing — runs Steam ARM64 ([ICODE]libtier0_s.so[/ICODE]) & Xwayland XShm cleanly even though stock GKI omits [ICODE]CONFIG_SYSVIPC[/ICODE].
   [/LIST]
-[*][B]Steam ARM64 + Proton + DXVK + FEX-Emu Out of the Box:[/B]
-  [LIST]
-  [*]Automatic [ICODE]SteamLinuxRuntime_4-arm64[/ICODE] chroot bypass ([ICODE]CLONE_NEWUSER[/ICODE] workaround).
-  [*]Pre-tuned [ICODE]DXVK_CONFIG[/ICODE] avoiding PowerVR's secondary command buffer leak ([ICODE]dxvk.tilerMode = False[/ICODE], [ICODE]maxMemoryBudget = 3072[/ICODE]) and FEX-Emu performance flags.
-  [*]Adds 10 extra [ICODE]xrandr[/ICODE] gaming resolutions (including 16:9 handheld modes and native ~2.44:1 full-screen ultrawide modes like [ICODE]1200x492[/ICODE] and [ICODE]1600x656[/ICODE]) with no forced resolution lock.
-  [*]Verified running [B]Unreal Engine 5.8[/B] ([I]Dumpster Gang Demo[/I]) in full 3D on PowerVR hardware GPU (~1.3 GB RAM, zero GPU lockups).
-  [/LIST]
-[*][B]Full Mobile Desktop Integration:[/B] 120Hz Phoc/Phosh, full-width edge gesture daemon, AOC audio/mic FIFO bridges, haptics, brightness/volume controls, Wi-Fi/cellular routing, and automatic Android background RAM reclamation on entry (frees 8+ GB RAM).
+[*][B]Cached Async XShm WSI (+87% Boost):[/B] Upgraded [ICODE]libvulkan_mustang_pvr.so[/ICODE] (verified on PowerVR DDK [ICODE]26.1@7036548[/ICODE], Vulkan [ICODE]1.4.344[/ICODE], Conformance [ICODE]1.4.5.0[/ICODE]) uses cacheable [ICODE]/dev/dma_heap/system[/ICODE] + [ICODE]DMA_BUF_IOCTL_SYNC[/ICODE] — [ICODE]vkcube --wsi xcb[/ICODE] jumped from [B]267.8 FPS → 501.9 FPS @ 720p[/B] and [B]461.2 FPS @ 900p[/B], alongside lock-free BC1–BC7 software decompression unlocking DXVK & vkd3d-proton!
+[*][B]Unified Adaptive Power, Thermal & Game Scheduler ([ICODE]powerkeyd[/ICODE] v11 + [ICODE]mustang-perf[/ICODE]):[/B] Single 5-state engine with multi-signal Steam/emulator/hardware-GPU-busy detection, 3-tier thermal awareness (reading [ICODE]gpu0/vote_manager/thermal_max_freq[/ICODE]), native [ICODE]powersave[/ICODE] DSU dynamic scaling (115 MHz idle → 1516–2188 MHz burst), [ICODE]vote_manager/soft_min_freq[/ICODE] reset (198 MHz GPU idle), background [ICODE]steamwebhelper[/ICODE] little-core throttling, [ICODE]phoc[/ICODE]/[ICODE]Xwayland[/ICODE] mid-core protection, and OLED sleep game freezing.
+[*][B]Working Control Center Power/Restart + 226x Faster Teardown (44s → 0.19s):[/B] Built-in [ICODE]org.gnome.SessionManager[/ICODE] D-Bus bridge + single-pass teardown eliminates the black-screen reboot stall.
+[*][B]Mobile Input & OSK Polish:[/B] Enlarged & raised OSK (+36% taller keys, 110px raised bottom chin, zero [ICODE]...[/ICODE] candidate truncation), ~5–24ms native C Chinese Pinyin completer, and Wayland [ICODE]text-input-v3[/ICODE] enabled across Chromium/Electron/QtWebEngine.
 [/LIST]
 
-[B][SIZE=4]Screenshots[/SIZE][/B]
-[I](Attach your Phosh 120Hz desktop, Steam Desktop, and Dumpster Gang Demo 3D gameplay screenshots here!)[/I]
-
-[B][SIZE=4]Requirements[/SIZE][/B]
-[LIST]
-[*]Google Pixel 10 Pro XL ([ICODE]mustang[/ICODE]) with root (KernelSU / ReSukiSU / Magisk)
-[*]Debian 13 ARM64 ext4 rootfs at [ICODE]/data/local/mustang-debian/debian-arm64.ext4[/ICODE]
-[*]Your own device's [ICODE]/vendor[/ICODE] bind-mounted (no proprietary Google/ImgTec blobs are distributed!)
+[B][SIZE=4]Quick Start (3 Steps)[/SIZE][/B]
+[LIST=1]
+[*]Download [ICODE]Mustang-Linux-Launcher-v2.0.zip[/ICODE] (525 KB) and the single-file Full rootfs ([ICODE]mustang-debian13-full.tar.gz[/ICODE], 4.27 GiB) into [ICODE]/sdcard/Download/[/ICODE].
+[*]Flash [ICODE]Mustang-Linux-Launcher-v2.0.zip[/ICODE] in KernelSU / ReSukiSU / APatch / Magisk and reboot once.
+[*]Open the module's [B]WebUI[/B] → pick disk size (32 / 48 / 64 GB) → tap [B]Deploy[/B] → tap [B]Enter Debian 13[/B]!
 [/LIST]
+[I](Prefer USB ADB from PC? Run [ICODE]./scripts/install.sh 48 /path/to/archive.tar.gz[/ICODE] on Linux/macOS or [ICODE]scripts\install.bat[/ICODE] on Windows.)[/I]
 
 [B][SIZE=4]Source Code & Downloads[/SIZE][/B]
 [LIST]
-[*][B]GitHub Repository (MIT License):[/B] [URL]https://github.com/<YOUR_USERNAME>/mustang-linux[/URL]
-[*][B]Prebuilt Release Tarball + SHA256SUMS:[/B] [URL]https://github.com/<YOUR_USERNAME>/mustang-linux/releases[/URL]
+[*][B]Prebuilt Full Image (4.27 GiB single file, direct download — Hugging Face):[/B] [URL]https://huggingface.co/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/mustang-debian13-full.tar.gz[/URL]
+[*][B]Launcher Module Zip (525 KB):[/B] [URL]https://huggingface.co/datasets/baisatya/mustang-linux-images/resolve/main/v2.0/Mustang-Linux-Launcher-v2.0.zip[/URL]
+[*][B]Hugging Face Repository & SHA256SUMS:[/B] [URL]https://huggingface.co/datasets/baisatya/mustang-linux-images[/URL] ([ICODE]mustang-debian13-full.tar.gz[/ICODE] SHA-256: [ICODE]4bf9710f36608d5981dfc4bffbf418651b340ef245c1856a94d4de8a136693ac[/ICODE])
+[*][B]GitHub Repository (MIT License):[/B] [URL]https://github.com/sungho-moon/mustang-linux[/URL]
+[*][B]GitHub Releases (Module Zip & Prebuilt Overlay):[/B] [URL]https://github.com/sungho-moon/mustang-linux/releases/tag/v2.0[/URL]
 [/LIST]
 
-[B][SIZE=4]Known Limitations[/SIZE][/B]
+[B][SIZE=4]Safety & Compliance[/SIZE][/B]
 [LIST]
-[*][ICODE]dxvk.tilerMode = True[/ICODE] triggers an internal device-memory leak in Imagination's proprietary [ICODE]vulkan.powervr.so[/ICODE] (`25.3@6908880`) on Dynamic Rendering secondary command buffers (~3.7k–6.1k reuses), so [ICODE]tilerMode = False[/ICODE] is kept by default for stability.
-[*]BC1–BC7 textures are currently decoded to uncompressed formats; real-time BCn → hardware ETC2/ASTC transcoding is planned for future GPU bandwidth gains.
-[*]Always exit Debian via [ICODE]return-android.sh[/ICODE] (never run [ICODE]reboot[/ICODE] directly inside chroot) so ext4 unmounts cleanly.
-[/LIST]
-
-[B][SIZE=4]Credits[/SIZE][/B]
-[LIST]
-[*]Sergii "iOrange" Kudlai for [ICODE]bcdec.h[/ICODE]
-[*]The [ICODE]libhybris[/ICODE], [ICODE]FEX-Emu[/ICODE], [ICODE]DXVK[/ICODE], [ICODE]Mesa Zink[/ICODE], [ICODE]Phoc/Phosh[/ICODE], and [ICODE]Steam ARM[/ICODE] communities
+[*]No proprietary Google / Android / Imagination vendor blobs are distributed; all vendor libraries are synced locally from your own phone.
+[*]To return to Android cleanly, use Phosh Control Center [B]Restart / Power Off[/B], the desktop [B]Return to Android[/B] icon, or hold [B]Power + Volume Down for 3s[/B].
 [/LIST]
 ```

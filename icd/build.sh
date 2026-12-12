@@ -1,12 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 
-HB="$(cd "$(dirname "$0")" && pwd)"
-D="${MUSTANG_WORK_DIR:-$(cd "$HB/.." && pwd)}"
-LH="${LIBHYBRIS_DIR:-$D/libhybris/hybris}"
-AH="${ANDROID_HEADERS_DIR:-$D/android-headers}"
-SR="${ARM64_SYSROOT:-$D/arm64_sysroot}"
-OUT="${OUT_DIR:-$HB/out}"
+D=/home/vantshi/.gemini/antigravity/scratch/mustang-linux/downstream
+LH="$D/libhybris/hybris"
+AH="$D/android-headers"
+HB="$D/hybris_build"
+SR="$D/arm64_sysroot"
+OUT="$HB/out"
 rm -rf "$OUT"
 mkdir -p "$OUT/obj_common" "$OUT/obj_q" "$OUT/lib/libhybris/linker" "$OUT/icd"
 

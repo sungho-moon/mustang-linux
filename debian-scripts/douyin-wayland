@@ -1,0 +1,21 @@
+#!/bin/sh
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/root
+export LANG=zh_CN.UTF-8
+export ELECTRON_OZONE_PLATFORM_HINT=wayland
+export MESA_LOADER_DRIVER_OVERRIDE=zink
+export GALLIUM_DRIVER=zink
+export PVR_ICD_SYNC_SUBMIT=0
+export MESA_SHADER_CACHE_DIR=/root/.cache/mesa_shader_cache_db
+exec /usr/bin/taskset -c 2-7 /usr/bin/apm run com.douyin.otohime \
+    /opt/apps/com.douyin.otohime/files/douyin \
+    --no-sandbox \
+    --ozone-platform=wayland \
+    --enable-features=UseOzonePlatform \
+    --enable-wayland-ime \
+    --wayland-text-input-version=3 \
+    --disable-vulkan \
+    --disable-accelerated-video-decode \
+    --disable-features=Vulkan,VaapiVideoDecoder,UseChromeOSDirectVideoDecoder \
+    --password-store=basic \
+    "$@"

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+<title>Mustang Linux v2.0</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:#0b0e14; color:#eef2f7; padding:16px; }
+  .card { background:#151a24; border:1px solid #242c3d; border-radius:16px; padding:16px; margin-bottom:14px; }
+  h1 { font-size:20px; margin:0 0 4px; display:flex; align-items:center; gap:8px; }
+  h2 { font-size:15px; margin:0 0 10px; color:#cbd5e1; }
+  .tag { font-size:11px; padding:2px 8px; border-radius:999px; background:#1d4ed8; color:#fff; font-weight:600; }
+  p { font-size:13px; color:#94a3b8; margin:0 0 12px; line-height:1.5; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .stat { background:#0f131c; border:1px solid #1e2636; border-radius:10px; padding:9px 10px; }
+  .stat .k { font-size:11px; color:#64748b; }
+  .stat .v { font-size:13px; font-weight:600; color:#e2e8f0; margin-top:2px; word-break:break-all; }
+  .ok { color:#4ade80 !important; }
+  .warn { color:#fbbf24 !important; }
+  button { width:100%; padding:14px; border:0; border-radius:12px; font-size:15px; font-weight:600; cursor:pointer; }
+  .btn-go { background:linear-gradient(135deg,#2563eb,#3b82f6); color:#fff; }
+  .btn-go:disabled { opacity:0.45; cursor:not-allowed; }
+  .btn-deploy { background:linear-gradient(135deg,#059669,#10b981); color:#fff; }
+  .btn-sub { background:#1f2736; color:#d7deea; margin-top:8px; font-size:13px; padding:11px; }
+  .row { display:flex; gap:8px; margin-bottom:10px; }
+  select { flex:1; background:#0f131c; color:#eef2f7; border:1px solid #2b354a; border-radius:10px; padding:10px; font-size:13px; }
+  pre { background:#080a0f; border:1px solid #1e2533; border-radius:10px; padding:10px; font-size:11px; color:#9fb0c7; overflow:auto; max-height:240px; white-space:pre-wrap; margin:0; }
+  #st { font-size:13px; color:#7dd3fc; margin-top:10px; min-height:18px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Mustang Linux <span class="tag">v2.0</span></h1>
+    <p>Google Pixel 10 Pro XL (mustang) 原生 Debian 13 + Phosh 120Hz + PowerVR Vulkan 1.4 + Steam。零刷机、OTA 自动同步本机驱动。<br>
+    <b>返回安卓</b>：点击控制中心重启/关机、桌面「返回 Android」图标，或长按 <b>电源键 + 音量下 3 秒</b>。</p>
+    <div class="grid">
+      <div class="stat"><div class="k">设备 / Android</div><div class="v" id="s-dev">检测中...</div></div>
+      <div class="stat"><div class="k">Debian 镜像</div><div class="v" id="s-img">检测中...</div></div>
+      <div class="stat"><div class="k">安装包 (/sdcard/Download)</div><div class="v" id="s-pkg">扫描中...</div></div>
+      <div class="stat"><div class="k">/data 剩余空间</div><div class="v" id="s-df">检测中...</div></div>
+    </div>
+    <button class="btn-go" id="btn-enter" onclick="launchDebian()">一键进入 Debian 13</button>
+    <div id="st"></div>
+  </div>
+
+  <div class="card">
+    <h2>一键部署 / 重装完整镜像</h2>
+    <p>将 <code>mustang-debian13-full.tar.gz</code>（或分卷 <code>.part00/.part01</code>）放入手机 <code>Download</code> 目录后，选择虚拟磁盘容量并点击部署。会自动提取本机 PowerVR 驱动并应用最新修复。</p>
+    <div class="row">
+      <select id="sel-size">
+        <option value="32" selected>32 GB 稀疏镜像（推荐日常）</option>
+        <option value="48">48 GB 稀疏镜像（推荐 Steam 游戏）</option>
+        <option value="64">64 GB 稀疏镜像（大型游戏）</option>
+      </select>
+    </div>
+    <button class="btn-deploy" onclick="startDeploy()">一键部署 / 解压镜像</button>
+    <button class="btn-sub" onclick="resyncVendor()">重新同步本机 GPU 驱动与 v2.0 修复包</button>
+    <button class="btn-sub" onclick="refreshAll()">刷新状态与日志</button>
+  </div>
+
+  <div class="card">
+    <h2 id="log-title">运行 / 部署日志</h2>
+    <pre id="log">正在读取状态...</pre>
+  </div>
+
+<script>
+function runKsu(cmd) {
+  return new Promise((resolve, reject) => {
+    if (typeof ksu === 'undefined' || !ksu.exec) {
+      reject(new Error('请在 KernelSU / ReSukiSU Manager WebUI 中打开'));
+      return;
+    }
+    const cb = 'cb_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+    window[cb] = (errno, stdout, stderr) => {
+      delete window[cb];
+      resolve({ errno, stdout: stdout || '', stderr: stderr || '' });
+    };
+    ksu.exec(cmd, '{}', cb);
+  });
+}
+
+async function refreshStatus() {
+  try {
+    const cmd = [
+      'echo "DEV=$(getprop ro.product.device) / SDK $(getprop ro.build.version.sdk)"',
+      'if [ -f /data/local/mustang-debian/debian-arm64.ext4 ]; then echo "IMG=READY ($(ls -lh /data/local/mustang-debian/debian-arm64.ext4 | awk \'{print $5}\'))"; else echo "IMG=NONE"; fi',
+      'PKG=$(ls /sdcard/Download/mustang-debian13-*.tar.gz* /sdcard/Download/mustang-debian13-*.ext4* /sdcard/Download/debian-arm64.ext4 2>/dev/null | head -n1); echo "PKG=${PKG:-NONE}"',
+      'echo "DF=$(df -h /data | awk \'NR==2 {print $4}\')"',
+      'if [ -f /data/local/mustang-debian/deploy.lock ]; then echo "DEPLOYING=1"; else echo "DEPLOYING=0"; fi'
+    ].join('; ');
+    const r = await runKsu(cmd);
+    const kv = {};
+    (r.stdout || '').split('\n').forEach(l => {
+      const i = l.indexOf('=');
+      if (i > 0) kv[l.slice(0, i)] = l.slice(i + 1).trim();
+    });
+    document.getElementById('s-dev').textContent = kv.DEV || 'unknown';
+    const imgEl = document.getElementById('s-img');
+    const ready = kv.IMG && kv.IMG.startsWith('READY');
+    imgEl.textContent = ready ? '已就绪 ' + kv.IMG.slice(6) : '未部署';
+    imgEl.className = 'v ' + (ready ? 'ok' : 'warn');
+    document.getElementById('btn-enter').disabled = !ready || kv.DEPLOYING === '1';
+
+    const pkgEl = document.getElementById('s-pkg');
+    if (kv.PKG && kv.PKG !== 'NONE') {
+      pkgEl.textContent = kv.PKG.split('/').pop();
+      pkgEl.className = 'v ok';
+    } else {
+      pkgEl.textContent = '未检测到';
+      pkgEl.className = 'v warn';
+    }
+    document.getElementById('s-df').textContent = kv.DF || '?';
+    if (kv.DEPLOYING === '1') {
+      document.getElementById('st').textContent = '镜像部署进行中，请稍候（自动刷新日志）...';
+    }
+  } catch (e) {
+    document.getElementById('st').textContent = e.message;
+  }
+}
+
+async function refreshLog() {
+  try {
+    const r = await runKsu('if [ -f /data/local/mustang-debian/deploy.lock ] || [ ! -f /data/local/mustang-debian/enter.log ]; then tail -n 45 /data/local/mustang-debian/deploy.log 2>&1; else tail -n 45 /data/local/mustang-debian/enter.log 2>&1; fi');
+    document.getElementById('log').textContent = r.stdout || r.stderr || '(暂无日志)';
+  } catch (e) {
+    document.getElementById('log').textContent = e.message;
+  }
+}
+
+async function refreshAll() {
+  await refreshStatus();
+  await refreshLog();
+}
+
+async function launchDebian() {
+  const st = document.getElementById('st');
+  st.textContent = '正在切换至 Debian 13（约 3–5 秒）...';
+  try {
+    await runKsu("setsid /system/bin/sh -c 'sleep 0.6; /data/local/mustang-debian/enter-debian.sh' </dev/null >/dev/null 2>&1 &");
+  } catch (e) {
+    st.textContent = '启动失败: ' + e.message;
+  }
+}
+
+async function startDeploy() {
+  const size = document.getElementById('sel-size').value;
+  const st = document.getElementById('st');
+  st.textContent = '已启动部署任务（' + size + ' GB 稀疏镜像），约需 1–3 分钟，请勿锁屏...';
+  try {
+    await runKsu('setsid /data/local/mustang-debian/deploy-image.sh ' + size + ' </dev/null >/dev/null 2>&1 &');
+    setTimeout(refreshAll, 1200);
+  } catch (e) {
+    st.textContent = '启动部署失败: ' + e.message;
+  }
+}
+
+async function resyncVendor() {
+  const st = document.getElementById('st');
+  st.textContent = '正在挂载镜像并重新同步本机 GPU 驱动与 v2.0 修复包...';
+  try {
+    const cmd = 'MNT=/data/local/mustang-debian/mnt; IMG=/data/local/mustang-debian/debian-arm64.ext4; ' +
+      '[ -f "$IMG" ] || { echo "镜像不存在"; exit 1; }; ' +
+      'mkdir -p "$MNT"; mountpoint -q "$MNT" || mount -t ext4 -o loop,noatime,rw "$IMG" "$MNT"; ' +
+      '/data/local/mustang-debian/sync-android-vendor.sh "$MNT" --force; ' +
+      '/data/local/mustang-debian/apply-overlay.sh "$MNT" --force; ' +
+      'sync; umount "$MNT" 2>/dev/null || true; echo "全部同步完成！"';
+    const r = await runKsu(cmd);
+    document.getElementById('log').textContent = (r.stdout + '\n' + r.stderr).trim();
+    st.textContent = r.errno === 0 ? '同步完成！' : '同步出现警告，请查看下方日志';
+  } catch (e) {
+    st.textContent = e.message;
+  }
+}
+
+refreshAll();
+setInterval(refreshAll, 4000);
+</script>
+</body>
+</html>
